@@ -84,7 +84,10 @@ graders:
   names: [score_fit, position, history_gru, history_s5, full]
 ```
 
-## Adding Catan
+## Catan
 
-Write `gradelab/games/catan.py` with the functions in `gradelab/game.py`, run
-`check_game` on it, and add its name to `make_game` in `gradelab/run.py`.
+`gradelab/games/catan.py` puts the Catan environment behind the same interface
+(`game: catan` in a config). Graders predict whether the player wins. No config for a
+Catan experiment exists yet. `view` is missing there, because `rewrite_past` is not
+written for Catan, so `hints` (every deal that fits what the player saw counts
+equally) takes its place.
