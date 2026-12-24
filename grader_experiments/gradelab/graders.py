@@ -1,0 +1,122 @@
+"""The graders and their training. Works on arrays; knows nothing about games.
+
+Every learned grader is trained on the same games to predict the final outcome
+at every step. They differ only in what they may read:
+
+score          the current score itself, no training
+score_fit      learned from current score and turn number only
+position       what the player sees now
+history_X      everything the player has seen so far, read by memory module X
+               (history_gru is built in, see models/memory.py to add others)
+full           what the player sees now plus all hands
+"""
+
+from typing import NamedTuple
+
+import jax
+import jax.numpy as jnp
+import optax
+
+from gradelab.models import memory
+from gradelab.models.nets import Grader
+
+DEFAULTS = dict(
+    hidden=256,
+    lr=1e-3,
+    rounds=100,
+    games_per_round=512,
+    epochs=2,
+    batch_games=64,
+    names=("score_fit", "position", "history_gru", "full"),
+    memory={},
+)
+
+
+class Games(NamedTuple):
+    """A batch of whole games, each from one player's seat."""
+
+    full: jax.Array  # (games, time, full_dim); the first obs_dim are the own view
+    score: jax.Array  # (games, time), divided by the outcome scale
+    alive: jax.Array  # (games, time), False once the game is over
+    outcome: jax.Array  # (games,), divided by the outcome scale
+
+
+def inputs(name, games, obs_dim):
+    if name == "score_fit":
+        time = jnp.arange(games.score.shape[1]) / games.score.shape[1]
+        return jnp.stack([games.score, jnp.broadcast_to(time, games.score.shape)], -1)
+    x = games.full if name == "full" else games.full[..., :obs_dim]
+    return x.astype(jnp.float32)
+
+
+def make_net(name, cfg):
+    core = None
+    if name.startswith("history_"):
+        paths = {**memory.BUILT_IN, **cfg["memory"]}
+        core = memory.load(paths[name.removeprefix("history_")])
+    elif name not in ("score_fit", "position", "full"):
+        raise ValueError(f"Unknown grader {name}")
+    return Grader(core, cfg["hidden"])
+
+
+def predict(name, params, cfg, games, obs_dim):
+    """(games, time), divided by the outcome scale."""
+    if name == "score":
+        return games.score
+    return make_net(name, cfg).apply(params[name], inputs(name, games, obs_dim))
+
+
+def train_graders(cfg, make_games, obs_dim, seed, log=print):
+    """`make_games(key, n) -> Games` supplies new games. Returns {name: params}."""
+    k_init, k_games, k_order = jax.random.split(jax.random.PRNGKey(seed), 3)
+    names, n_games = cfg["names"], cfg["games_per_round"]
+    batches = n_games // cfg["batch_games"]
+    steps = cfg["rounds"] * cfg["epochs"] * batches
+    tx = optax.chain(
+        optax.clip_by_global_norm(1.0),
+        optax.adam(optax.cosine_decay_schedule(cfg["lr"], steps)),
+    )
+    games = make_games(jax.random.fold_in(k_games, 0), n_games)
+    one = jax.tree.map(lambda x: x[:1], games)
+    params, opt = {}, {}
+    for i, name in enumerate(names):
+        params[name] = make_net(name, cfg).init(
+            jax.random.fold_in(k_init, i), inputs(name, one, obs_dim)
+        )
+        opt[name] = tx.init(params[name])
+
+    def loss_fn(p, name, g):
+        err = make_net(name, cfg).apply(p, inputs(name, g, obs_dim))
+        err = (err - g.outcome[:, None]) ** 2
+        return (err * g.alive).sum() / g.alive.sum()
+
+    @jax.jit
+    def train_round(params, opt, games, key):
+        def step(c, idx):
+            params, opt = c
+            g = jax.tree.map(lambda x: x[idx], games)
+            new_p, new_o, losses = {}, {}, {}
+            for name in names:
+                losses[name], grad = jax.value_and_grad(loss_fn)(params[name], name, g)
+                up, new_o[name] = tx.update(grad, opt[name])
+                new_p[name] = optax.apply_updates(params[name], up)
+            return (new_p, new_o), losses
+
+        order = jax.vmap(lambda k: jax.random.permutation(k, n_games))(
+            jax.random.split(key, cfg["epochs"])
+        )
+        order = order[:, : batches * cfg["batch_games"]]
+        order = order.reshape(-1, cfg["batch_games"])
+        (params, opt), losses = jax.lax.scan(step, (params, opt), order)
+        # the first pass over a round's games is on games not trained on yet
+        return params, opt, jax.tree.map(lambda x: x[:batches].mean(), losses)
+
+    for r in range(cfg["rounds"]):
+        if r:
+            games = make_games(jax.random.fold_in(k_games, r), n_games)
+        params, opt, losses = train_round(
+            params, opt, games, jax.random.fold_in(k_order, r)
+        )
+        if r % max(1, cfg["rounds"] // 10) == 0 or r == cfg["rounds"] - 1:
+            log({"round": r, **{k: round(float(v), 5) for k, v in losses.items()}})
+    return params

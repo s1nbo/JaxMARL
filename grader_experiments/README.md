@@ -1,0 +1,73 @@
+# Grader experiments
+
+When is a grader of an unfinished game wrong? A no-memory player plays, positions
+are saved mid-game and replayed many times to estimate the true expected outcome,
+and graders that may read different amounts of information are compared with it.
+
+Nothing in `jaxmarl/` or `baselines/` is changed.
+
+## Run
+
+From the repository root: `pip install -e ".[algs]" pyyaml pytest`. Then, in this folder:
+
+```sh
+pytest -q tests
+python -m gradelab.run configs/hanabi_test.yaml   # small CPU check, not a result
+python -m gradelab.run configs/hanabi_full.yaml   # sized for a 12 GB GPU, not run yet
+```
+
+A stopped run continues where it was. Output: `runs/<name>/report.json` and
+`error_by_turn.png`. Delete `runs/<name>` after changing a config.
+
+## Parts
+
+| File | What it does |
+|---|---|
+| `gradelab/game.py` | The functions a game must offer. Everything else uses only these. |
+| `gradelab/check_game.py` | Checks that a game keeps to them. |
+| `gradelab/games/hanabi.py` | JaxMARL's Hanabi behind that interface. |
+| `gradelab/player.py` | The no-memory player, after `baselines/IPPO/ippo_ff_hanabi.py`. |
+| `gradelab/truth.py` | Replays and the true expected outcomes. |
+| `gradelab/graders.py`, `gradelab/models/` | The graders. They know no game. |
+| `gradelab/evaluate.py`, `gradelab/plot.py` | Error tables, intervals, figure. |
+
+## Graders
+
+`score` (the current score itself), `score_fit` (learned from score and turn),
+`position` (what the player sees now), `history_gru` (all it has seen so far),
+`full` (what it sees now plus all hands). All but `score` are trained on the same
+games, with the same encoder and head.
+
+Hanabi's own observation already carries the hints given for each card and the last
+move, so `position` is stronger here than in a game that shows less.
+
+## Two true outcomes
+
+- `hands`: hands stay, the deck is reshuffled. The best a grader that sees all hands can do.
+- `view`: the player's own hand is redrawn too. Deals must fit the hints, and count
+  by how likely the partner's past moves are under them. The best a grader that has
+  seen everything the player has seen can do.
+
+The report also gives `hints`, which leaves the partner's moves out.
+`others_moves_matter` is the distance between the two. If it is near zero,
+`hints` is good enough. `median_effective_deals` says how many deals carry
+the weight in `view`; if it is low, raise `replays.deals`.
+
+Replay noise is subtracted from every error. Intervals are over independently
+trained players; with one player, over grader seeds only.
+
+## Adding S5
+
+Write a module that is called like `ScannedRNN` (see the top of
+`gradelab/models/memory.py`), run `check_memory(MyS5)`, and name it in the config:
+
+```yaml
+graders:
+  memory: {s5: "my_package.my_file:MyS5"}
+  names: [score_fit, position, history_gru, history_s5, full]
+```
+
+## Adding Catan
+
+Write `gradelab/games/catan.py` with the functions in `gradelab/game.py`, run
+`check_game` on it, and add its name to `make_game` in `gradelab/run.py`.
