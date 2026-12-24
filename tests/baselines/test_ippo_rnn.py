@@ -1,0 +1,25 @@
+import subprocess
+import sys
+
+import pytest
+
+
+@pytest.mark.parametrize("rnn_type", ["gru", "s5"])
+def test_ippo_rnn_runs(rnn_type, tmp_path):
+    result = subprocess.run(
+        [
+            sys.executable,
+            "baselines/IPPO/ippo_rnn.py",
+            "--config-name=ippo_rnn_predator_prey_grid",
+            f"RNN_TYPE={rnn_type}",
+            "NUM_ENVS=4",
+            "NUM_TEST_ENVS=4",
+            "NUM_STEPS=16",
+            "TOTAL_TIMESTEPS=1280",
+            f"SAVE_PATH={tmp_path}",
+            f"hydra.run.dir={tmp_path}",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
