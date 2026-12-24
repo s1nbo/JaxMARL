@@ -56,10 +56,27 @@ the weight in `view`; if it is low, raise `replays.deals`.
 Replay noise is subtracted from every error. Intervals are over independently
 trained players; with one player, over grader seeds only.
 
-## Adding S5
+## What the S5 module must provide
 
-Write a module that is called like `ScannedRNN` (see the top of
-`gradelab/models/memory.py`), run `check_memory(MyS5)`, and name it in the config:
+The history grader calls its memory exactly as JaxMARL's recurrent baselines call
+`ScannedRNN`, so one module can serve both:
+
+- `MyS5()` takes no required arguments. Settings such as state size or number of
+  layers need defaults.
+- `MyS5.initialize_carry(batch, features)` is static and returns the start state.
+  It may be any pytree, for example a list with one complex array per layer.
+- `carry, y = MyS5()(carry, (x, resets))`. `x` is `(time, batch, features)`,
+  `y` has the same shape, and `resets` is a bool array `(time, batch)`.
+- A True reset clears the state **before** that step's input is read.
+- Two short calls with the carry passed on give the same output as one long call.
+
+`check_memory` tests all of this. In this folder, with the module importable:
+
+```sh
+python -c "from my_package.my_file import MyS5; from gradelab.models.memory import check_memory; check_memory(MyS5)"
+```
+
+Then name it in the config:
 
 ```yaml
 graders:
