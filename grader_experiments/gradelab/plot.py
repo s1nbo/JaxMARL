@@ -1,4 +1,8 @@
-"""Figure: grader error against how far the game has gone."""
+"""Figure: grader error against how far the game has gone.
+
+The untrained current score is left out: its error is several times larger and
+would flatten the others. It is in report.json.
+"""
 
 import matplotlib
 
@@ -6,7 +10,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 LOOK = {  # name: (label, colour, marker, line)
-    "score": ("Current score", "#767676", "x", ":"),
     "score_fit": ("Score and turn, learned", "#767676", "s", "--"),
     "position": ("Position only", "#0072B2", "o", "-"),
     "history_gru": ("Whole game so far, GRU", "#C44E00", "^", "-"),
@@ -21,7 +24,8 @@ TITLES = {
 
 
 def plot_report(result, path):
-    rows = [r for r in result["summary"] if r["bin"] != "all"]
+    rows = [r for r in result["summary"]]
+    rows = [r for r in rows if r["bin"] != "all" and r["grader"] != "score"]
     truths = [t for t in ("hands", "view") if any(r["truth"] == t for r in rows)]
     names = list(dict.fromkeys(r["grader"] for r in rows))
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False})
@@ -34,20 +38,24 @@ def plot_report(result, path):
         squeeze=False,
         layout="constrained",
     )
+    turns = [r["mean_turn"] for r in rows]
+    width = (max(turns) - min(turns)) / 80
     spare = iter(SPARE)
     for name in names:
         if name not in LOOK:
             colour, marker = next(spare)
             LOOK[name] = (name, colour, marker, "-")
     for ax, truth in zip(axes[0], truths):
-        for name in names:
+        for i, name in enumerate(names):
+            # side by side, so that intervals do not hide each other
+            shift = (i - (len(names) - 1) / 2) * width
             label, colour, marker, line = LOOK[name]
             rs = sorted(
                 (r for r in rows if r["grader"] == name and r["truth"] == truth),
                 key=lambda r: r["mean_turn"],
             )
             ax.errorbar(
-                [r["mean_turn"] for r in rs],
+                [r["mean_turn"] + shift for r in rs],
                 [r["rmse"] for r in rs],
                 yerr=[r["ci95"] or 0 for r in rs],
                 label=label, color=colour, marker=marker, linestyle=line,
