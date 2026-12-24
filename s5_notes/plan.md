@@ -16,10 +16,10 @@
 
 ## 2. Port S5 to JaxMARL
 - [ ] Ask Alex the open questions below
-- [ ] S5 module working on current JAX
-- [ ] Test: parallel scan gives the same output as a plain step-by-step loop
+- [x] S5 module working on current JAX
+- [x] Test: parallel scan gives the same output as a plain step-by-step loop
 - [ ] Test: resets at the first step, mid-sequence and several times in a rollout
-- [ ] Test: one long call equals several short calls with the state carried over
+- [x] Test: one long call equals several short calls with the state carried over
 - [ ] Integrate into `mappo_rnn.py` and `ippo_rnn.py`, selectable from config
 - [ ] Validate on the paper environment inside JaxMARL
 
@@ -55,3 +55,7 @@ that memory matters at all by adding a feed-forward baseline.
 
 ## Log
 - 2026-12-22: project set up, no S5 code yet
+- 2026-12-25: S5 layer and `ippo_rnn.py` switch written ahead of milestone 0, at
+  Sinan's request. Still open in milestone 2: `mappo_rnn.py`, the paper environment,
+  the dedicated reset tests and the questions for Alex. popjaxrl has no licence file,
+  so the layer is adapted from lindermanlab/S5 (MIT).
