@@ -1,0 +1,26 @@
+# Full two-player Hanabi, sized for one RTX 4070 with 12 GB. Not run yet.
+# Out of memory? Lower, in this order: player.num_envs, graders.games_per_round,
+# replays.position_batch. None of them changes what is measured.
+label: ""
+out: runs/hanabi_full
+game: hanabi
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+player:
+  # JaxMARL's own setting is 1.0e+10. Decide after reading steps_per_second
+  # from the first minutes on the real GPU.
+  total_timesteps: 1.0e+9
+  num_envs: 1024
+  num_steps: 128
+replays:
+  positions: 2000
+  replays: 512
+  deals: 1024
+  deal_batch: 64
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 200
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64

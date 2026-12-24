@@ -1,0 +1,30 @@
+# Small check of the whole pipeline on a CPU. Its numbers are tests, not results.
+label: "TEST RUN, small Hanabi, not a result"
+out: runs/hanabi_test
+game: hanabi
+game_settings:
+  num_colors: 2
+  num_ranks: 5
+  hand_size: 3
+  max_info_tokens: 4
+player_seeds: [0, 1]
+grader_seeds: [0, 1]
+player:
+  hidden: 128
+  num_envs: 256
+  num_steps: 64
+  total_timesteps: 6.0e+6
+  updates_per_save: 40
+replays:
+  positions: 400
+  replays: 128
+  deals: 256
+  deal_batch: 64
+  position_batch: 8
+  turn_bins: 5
+graders:
+  hidden: 64
+  rounds: 60
+  games_per_round: 256
+  epochs: 3
+  batch_games: 32
