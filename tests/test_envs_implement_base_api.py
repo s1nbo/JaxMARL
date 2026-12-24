@@ -39,6 +39,7 @@ envs_to_test = [
     # "storm_2p",
     # "storm_np",
     "hanabi",
+    "catan",
     "overcooked",
     "overcooked_v2",
     "coin_game",

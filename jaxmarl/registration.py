@@ -2,6 +2,7 @@ from .environments import (
     MABRAX_AVAILABLE,
     SMAX,
     SUBMODULE_ENVIRONMENTS,
+    Catan,
     CoinGame,
     Hanabi,
     HeuristicEnemySMAX,
@@ -131,6 +132,10 @@ def make(env_id: str, **env_kwargs) -> MultiAgentEnv:
     elif env_id == "hanabi":
         env = Hanabi(**env_kwargs)
 
+    # Catan
+    elif env_id == "catan":
+        env = Catan(**env_kwargs)
+
     # 7. Overcooked
     elif env_id == "overcooked":
         env = Overcooked(**env_kwargs)
@@ -204,6 +209,7 @@ registered_envs = [
     "storm_2p",
     "storm_np",
     "hanabi",
+    "catan",
     "overcooked",
     "overcooked_v2",
     "coin_game",
