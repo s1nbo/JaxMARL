@@ -1,3 +1,4 @@
+from .catan import Catan
 from .coin_game import CoinGame
 from .hanabi import Hanabi
 from .jaxnav import JaxNav
@@ -54,6 +55,7 @@ except ImportError:
     SUBMODULE_ENVIRONMENTS = False
 
 __all__ = [
+    "Catan",
     "CoinGame",
     "Hanabi",
     "JaxNav",
