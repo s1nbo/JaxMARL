@@ -1,0 +1,31 @@
+# Sized for one GPU with 12 GB. Out of memory? Lower NUM_ENVS first.
+"LR": 5e-4
+"NUM_ENVS": 1024
+"NUM_STEPS": 128
+"TOTAL_TIMESTEPS": 1e9
+"HIDDEN_SIZE": 512
+"UPDATE_EPOCHS": 4
+"NUM_MINIBATCHES": 4
+"GAMMA": 0.999 # a game takes hundreds of actions and is only decided at the end
+"GAE_LAMBDA": 0.95
+"CLIP_EPS": 0.2
+"ENT_COEF": 0.01
+"VF_COEF": 0.5
+"MAX_GRAD_NORM": 0.5
+"ANNEAL_LR": True
+"ENV_NAME": "catan"
+"ENV_KWARGS":
+  "num_agents": 2
+  "victory_points": 10
+  "vp_reward": 0.05 # small reward per public point; 0 trains on wins alone
+"SEED": 30
+
+# Games against the random and the rule-based player
+"EVAL_EVERY": 100 # updates; also how often the player is saved
+"EVAL_GAMES": 512
+"SAVE_DIR": "outputs/ippo_ff_catan" # continues from here if stopped
+
+# WandB Params
+"WANDB_MODE": "disabled"
+"ENTITY": ""
+"PROJECT": ""

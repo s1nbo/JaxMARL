@@ -82,7 +82,14 @@ Two simplifications: players discard one after the other, starting with the one 
 
 ## Training
 
-A step runs under `jit` and `vmap`. The masked, turn-based scripts `baselines/IPPO/ippo_*_hanabi.py` fit this game with one change: `observation_space(...).shape` is a tuple here, so use `.shape[0]`.
+```sh
+python baselines/IPPO/ippo_ff_catan.py                    # settings for one 12 GB GPU
+python baselines/IPPO/ippo_ff_catan.py NUM_ENVS=64 HIDDEN_SIZE=128 TOTAL_TIMESTEPS=5e5 EVAL_EVERY=15 EVAL_GAMES=128   # small CPU run
+```
+
+IPPO with a feed-forward network that all seats share. The log (`log.jsonl` in `SAVE_DIR`) shows the win rate against the two players below. A stopped run continues when started again with the same settings.
+
+`observation_space(...).shape` is a tuple here. To run the recurrent `ippo_rnn_hanabi.py` on this game, use `.shape[0]` where it reads the shape.
 
 ## Players
 
