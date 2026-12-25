@@ -19,14 +19,15 @@ SPARE = [("#8A4F7D", "v"), ("#3B7D4F", "P")]
 TITLES = {
     "hands": "Against the outcome\ngiven all hands",
     "view": "Against the outcome given\nwhat the player has seen",
-    "hints": "Against the outcome given\nthe hints only",
+    "hints": "Against the outcome, all deals\nthat fit what was seen",
 }
 
 
 def plot_report(result, path):
     rows = [r for r in result["summary"]]
     rows = [r for r in rows if r["bin"] != "all" and r["grader"] != "score"]
-    truths = [t for t in ("hands", "view") if any(r["truth"] == t for r in rows)]
+    found = {r["truth"] for r in rows}
+    truths = ["hands", "view" if "view" in found else "hints"]
     names = list(dict.fromkeys(r["grader"] for r in rows))
     plt.rcParams.update({"font.size": 10, "axes.spines.top": False})
     plt.rcParams.update({"axes.spines.right": False, "legend.frameon": False})
@@ -62,11 +63,12 @@ def plot_report(result, path):
                 markersize=5, linewidth=1.5, capsize=2, elinewidth=0.8,
             )  # fmt: skip
         ax.set_title(TITLES[truth], loc="left", fontsize=10)
-        ax.set_xlabel("Turns played so far")
+        ax.set_xlabel("Moves played so far")
         ax.margins(0.06)
         ax.set_ylim(bottom=0)
         ax.grid(axis="y", alpha=0.25, linewidth=0.6)
-    axes[0][0].set_ylabel("Grader error (points, RMS)")
+    unit = {"catan": "chance to win", "hanabi": "points"}[result["config"]["game"]]
+    axes[0][0].set_ylabel(f"Grader error ({unit}, RMS)")
     first = result["summary"][0]
     note = (
         f"Bars: 95% interval over {first['n']} {first['interval_over']}"

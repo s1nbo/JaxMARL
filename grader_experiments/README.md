@@ -86,10 +86,19 @@ graders:
 
 ## Catan
 
-`gradelab/games/catan.py` puts the Catan environment behind the same interface
-(`game: catan` in a config). Graders predict whether the player wins. Players come from
-`baselines/IPPO/ippo_ff_catan.py`, which measures their strength: set
-`player_from: outputs/catan_{seed}`, where the braces take each of `player_seeds`.
-No config for a Catan experiment exists yet. `view` is missing there, because `rewrite_past` is not
-written for Catan, so `hints` (every deal that fits what the player saw counts
-equally) takes its place.
+`gradelab/games/catan.py` puts the Catan environment behind the same interface.
+Graders predict whether the player wins. Players come from
+`baselines/IPPO/ippo_ff_catan.py`, which measures their strength; each config says
+how to train them.
+
+| Config | What it is |
+|---|---|
+| `catan_test.yaml` | Small CPU check, not a result |
+| `catan_full.yaml` | Main experiment, exact bank counts hidden |
+| `catan_bank_counts.yaml` | The same with bank counts shown |
+
+There is no `view` outcome for Catan, only `hands` and `hints` (every deal that fits
+what the player saw counts equally, so what the opponent's moves say about their
+development cards is left out). Use `hands` to compare graders that see only what
+the player sees: the hidden cards add the same amount to the squared error of each,
+so differences between them stay correct.

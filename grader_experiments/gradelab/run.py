@@ -184,12 +184,12 @@ def report(cfg, game, root, g_cfg, r_cfg):
                 player=p,
                 mean_outcome=float(pos["outcome"].mean()),
                 mean_length=float(pos["length"].mean()),
-                median_effective_deals=float(
-                    np.median(pos.get("effective_deals", np.nan))
-                ),
-                share_below_30_deals=float(
-                    np.mean(pos.get("effective_deals", np.inf) < 30)
-                ),
+                median_effective_deals=float(np.median(pos["effective_deals"]))
+                if "effective_deals" in pos
+                else None,
+                share_below_30_deals=float(np.mean(pos["effective_deals"] < 30))
+                if "effective_deals" in pos
+                else None,
                 # mean outcome must match the mean truth, whichever truth it is
                 **{
                     f"mean_truth_{t}": float(pos[t].mean())

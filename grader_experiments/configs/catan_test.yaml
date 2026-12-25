@@ -1,0 +1,24 @@
+# Small check of the Catan graders on a CPU. Its numbers are tests, not results.
+# First, from the repository root, for SEED 0 and 1:
+#   python baselines/IPPO/ippo_ff_catan.py SEED=0 \
+#     SAVE_DIR=grader_experiments/runs/catan_test_players/0 \
+#     ENV_KWARGS.victory_points=4 HIDDEN_SIZE=128 NUM_ENVS=128 NUM_STEPS=64 \
+#     TOTAL_TIMESTEPS=1e6 EVAL_EVERY=40 EVAL_GAMES=64
+label: "TEST RUN, Catan to 4 points, not a result"
+out: runs/catan_test
+game: catan
+game_settings: {victory_points: 4, max_steps: 400}
+player_from: runs/catan_test_players/{seed}
+player_seeds: [0, 1]
+grader_seeds: [0, 1]
+replays:
+  positions: 200
+  replays: 64
+  position_batch: 8
+  turn_bins: 4
+graders:
+  hidden: 64
+  rounds: 12
+  games_per_round: 128
+  epochs: 2
+  batch_games: 16

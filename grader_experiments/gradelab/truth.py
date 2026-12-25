@@ -48,6 +48,10 @@ def truths(game, policy, key, past, actions, t, player, *, replays, deals, deal_
     out = {}
     out["hands"], out["hands_noise"] = _finish(game, policy, k2, worlds, player)
 
+    uses_moves = hasattr(game, "rewrite_past")
+    if uses_moves and deals < replays:
+        raise ValueError("deals must be at least replays")
+    deals = deals if uses_moves else replays
     worlds, ok = jax.vmap(game.resample_hidden, (0, None, None))(
         jax.random.split(k_deal, deals), now, player
     )
@@ -55,7 +59,7 @@ def truths(game, policy, key, past, actions, t, player, *, replays, deals, deal_
     first = jax.tree.map(lambda x: x[:replays], worlds)
     out["hints"], out["hints_noise"] = _finish(game, policy, k_hints, first, player)
 
-    if hasattr(game, "rewrite_past"):
+    if uses_moves:
         logw = jax.lax.map(
             lambda w: move_log_likelihood(game, policy, past, actions, t, w, player),
             worlds,

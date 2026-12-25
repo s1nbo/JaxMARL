@@ -35,3 +35,5 @@ def test_loaded_player_moves_like_the_script(tmp_path):
 
     with pytest.raises(ValueError, match="victory_points"):
         load_player(CatanGameAdapter(victory_points=5), tmp_path)
+    with pytest.raises(ValueError, match="show_bank_counts"):
+        load_player(CatanGameAdapter(show_bank_counts=True), tmp_path)
