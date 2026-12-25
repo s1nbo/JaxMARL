@@ -2,9 +2,7 @@
 # Players see whether the bank has a resource, not how many cards are left:
 # with two players the exact counts would give away the opponent's hand.
 #
-# First train the players, from the repository root, for SEED 0 to 4:
-#   python baselines/IPPO/ippo_ff_catan.py SEED=0 \
-#     SAVE_DIR=grader_experiments/runs/catan_players/0
+# First train the players: python -m gradelab.train_catan_players configs/catan_full.yaml
 # Out of memory? Lower graders.games_per_round, then replays.position_batch.
 label: ""
 out: runs/catan_full
