@@ -18,9 +18,9 @@
 - [ ] Ask Alex the open questions below
 - [x] S5 module working on current JAX
 - [x] Test: parallel scan gives the same output as a plain step-by-step loop
-- [ ] Test: resets at the first step, mid-sequence and several times in a rollout
+- [x] Test: resets at the first step, mid-sequence and several times in a rollout
 - [x] Test: one long call equals several short calls with the state carried over
-- [ ] Integrate into `mappo_rnn.py` and `ippo_rnn.py`, selectable from config
+- [x] Integrate into `mappo_rnn.py` and `ippo_rnn.py`, selectable from config
 - [ ] Validate on the paper environment inside JaxMARL
 
 **Done when:** all tests pass, GRU results are unchanged, and the paper environment
@@ -77,3 +77,31 @@ that memory matters at all by adding a feed-forward baseline.
   `HIDDEN_SIZE=128 S5_SSM_SIZE=128 S5_N_LAYERS=2 UPDATE_EPOCHS=15 LR=5e-4
   TOTAL_TIMESTEPS=2621440 TEST_DURING_TRAINING=False`. Curves in `results/`.
   The full run needs a GPU.
+- 2026-12-25: closed the gaps found in a check of the port. `ippo_rnn.py` takes the
+  paper's encoder and head sizes from config, `mappo_rnn.py` supports S5, both scripts
+  save return curves, and `stateless_cartpole` (with a noisy variant) is added. GRU
+  training without the new keys is bit-identical to before in both scripts, and so is
+  S5 in `ippo_rnn.py`. With equal weights, `StackedS5` matches popjaxrl's S5 in outputs,
+  carry and gradients to a relative error below 1e-6 (4 layers, 300 steps, 25 resets).
+  Fixed on the way: `init_hstate.squeeze()` dropped the batch axis when a minibatch had
+  a single actor.
+- 2026-12-25: small CPU runs, commit c89c55e, `s5_notes/local_checks.sh`, `NUM_SEEDS=3`
+  from the config's `SEED`, 1M environment steps, same settings for both, not tuned.
+  Mean ± std over seeds of the best update (MMER, as in the paper), and of the average
+  over the last 10% of updates:
+
+  | Task | S5 best | GRU best | S5 last 10% | GRU last 10% | S5 time | GRU time |
+  |---|---|---|---|---|---|---|
+  | Repeat Previous Easy | 0.99 ± 0.00 | 0.69 ± 0.04 | 0.96 ± 0.04 | 0.65 ± 0.04 | 2.7 min | 6.3 min |
+  | Repeat Previous Medium | 0.07 ± 0.03 | -0.48 ± 0.00 | 0.05 ± 0.03 | -0.49 ± 0.00 | 3.5 min | 7.3 min |
+  | Stateless CartPole Hard | 1.00 ± 0.00 | 1.00 ± 0.00 | 0.98 ± 0.01 | 0.97 ± 0.02 | 3.4 min | 5.8 min |
+  | Noisy Stateless CartPole Hard | 0.30 ± 0.02 | 0.30 ± 0.01 | 0.28 ± 0.02 | 0.28 ± 0.00 | 3.4 min | 5.8 min |
+  | Predator-prey, IPPO | -0.78 ± 0.01 | -0.81 ± 0.01 | -0.86 ± 0.01 | -0.89 ± 0.01 | 14.1 min | 11.1 min |
+  | Predator-prey, MAPPO | -0.81 ± 0.02 | -0.81 ± 0.01 | -0.87 ± 0.01 | -0.87 ± 0.01 | 47.1 min | 44.1 min |
+  Time is wall clock for 3 seeds including compilation, with four runs sharing the CPU,
+  so it is only a rough guide. With 3 seeds, only the two Repeat Previous gaps are clear.
+  These are **not** a reproduction: networks, batches and training are far smaller than
+  in the paper. Not ported: Pendulum (needs continuous actions), bsuite memory length
+  and the meta-learning experiments.
+- 2026-12-25: `s5_notes/hpc/repeat_previous.sbatch` prepared for the TU cluster, only
+  tested on a CPU so far.
