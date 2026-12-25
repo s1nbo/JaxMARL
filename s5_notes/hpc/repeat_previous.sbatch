@@ -21,11 +21,15 @@ OUT=results/repeat_previous_hard/${RNN_TYPE}_${SLURM_JOB_ID:-local}
 mkdir -p "$OUT"
 git rev-parse HEAD > "$OUT/commit.txt"
 
-# Stop with an error instead of silently training on the CPU.
-export JAX_PLATFORMS=${JAX_PLATFORMS:-cuda}
+# Train on the GPU. "cpu" must be listed too: the logging callback runs there.
+export JAX_PLATFORMS=${JAX_PLATFORMS:-cuda,cpu}
 # Every update is also logged to disk, so a job that is cut off still leaves curves.
 export WANDB_DIR=$OUT
 "$PYTHON" -c "import jax; print(jax.__version__, jax.devices())"
+# With "cuda,cpu" JAX quietly uses the CPU if it sees no GPU, so stop here instead.
+if [[ $JAX_PLATFORMS == cuda* ]]; then
+    "$PYTHON" -c "import jax; assert jax.default_backend() == 'gpu', 'no GPU found'"
+fi
 
 time "$PYTHON" baselines/IPPO/ippo_rnn.py \
     --config-name=ippo_rnn_repeat_previous \
