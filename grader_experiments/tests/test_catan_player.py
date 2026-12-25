@@ -1,6 +1,4 @@
 import json
-import sys
-from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -11,12 +9,11 @@ from flax import serialization
 from flax.training.train_state import TrainState
 from gradelab.catan_player import load_player
 from gradelab.games.catan import CatanGameAdapter
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "baselines/IPPO"))
+from gradelab.train_catan_players import load_script, settings
 
 
 def test_loaded_player_moves_like_the_script(tmp_path):
-    script = pytest.importorskip("ippo_ff_catan")
+    script = load_script()
     game = CatanGameAdapter(victory_points=10)
     net = script.ActorCritic(game.num_actions, 32)
     legal = jnp.ones(game.num_actions, bool)
@@ -37,3 +34,17 @@ def test_loaded_player_moves_like_the_script(tmp_path):
         load_player(CatanGameAdapter(victory_points=5), tmp_path)
     with pytest.raises(ValueError, match="show_bank_counts"):
         load_player(CatanGameAdapter(show_bank_counts=True), tmp_path)
+
+
+def test_training_settings_follow_the_grader_config():
+    cfg = dict(
+        game_settings=dict(show_bank_counts=True),
+        player=dict(NUM_ENVS=8),
+        player_from="x/{seed}",
+    )
+    out = settings(cfg, 3)
+    assert out["SAVE_DIR"] == "x/3" and out["SEED"] == 3 and out["NUM_ENVS"] == 8
+    assert out["LR"] == 5e-4 and out["TOTAL_TIMESTEPS"] == 1e9
+    assert (
+        out["ENV_KWARGS"]["show_bank_counts"] and out["ENV_KWARGS"]["num_agents"] == 2
+    )
