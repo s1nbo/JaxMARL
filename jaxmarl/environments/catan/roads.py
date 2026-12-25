@@ -9,6 +9,8 @@ MAX_ROADS = 15
 # Partial trails kept per length. tests/catan/test_roads.py searches for road
 # networks that need many; the most it finds is well below this.
 FRONTIER = 256
+# Almost every search fits in this many, which is tried first because it is faster.
+SMALL_FRONTIER = 64
 
 
 def longest_road(mine, blocked, needed=True):
@@ -39,24 +41,43 @@ def longest_road(mine, blocked, needed=True):
     has_next, nxt = jax.lax.top_k(follows.astype(jnp.int32), 2)
     has_next = has_next > 0
 
-    pad = FRONTIER - 2 * MAX_ROADS
-    at = jnp.pad(jnp.arange(2 * MAX_ROADS), (0, pad))
-    used = jnp.pad(1 << road, (0, pad))
-    alive = jnp.pad(ok, (0, pad)) & needed
+    # A longest trail can be taken to start at a dead end, a junction or a blocked
+    # node: elsewhere the next road could be added in front, unless the trail is
+    # closed, and then it can start at any of its nodes. That leaves rings without
+    # such a node. They start at a road with a lower index than both neighbours.
+    roads = jnp.arange(MAX_ROADS)
+    behind = (ends[None] == tail[:, None, None]).any(2) & valid
+    behind = behind & (road[:, None] != roads)  # [direction, other road]
+    around = behind | jnp.roll(behind, MAX_ROADS, axis=0)  # at either end
+    ring = ~(around & (roads < road[:, None])).any(1)
+    ring = ring & (jnp.arange(2 * MAX_ROADS) < MAX_ROADS)  # one direction is enough
+    start = ok & ((behind.sum(1) != 1) | blocked[tail] | ring)
 
-    def body(carry):
-        length, at, used, alive = carry
-        to = nxt[at].reshape(-1)
-        bit = 1 << road[to]
-        prev = jnp.repeat(used, 2)
-        good = has_next[at].reshape(-1) & jnp.repeat(alive, 2) & ((prev & bit) == 0)
-        keep = jnp.nonzero(good, size=FRONTIER, fill_value=0)[0]
-        alive = jnp.arange(FRONTIER) < good.sum()
-        return length + 1, to[keep], (prev | bit)[keep], alive
+    def search(size, run):
+        """Longest trail, and whether more than `size` partial trails came up."""
+        first = jnp.nonzero(start, size=size, fill_value=0)[0]
 
-    return jax.lax.while_loop(
-        lambda c: c[3].any(), body, (jnp.int32(0), at, used, alive)
-    )[0]
+        def body(carry):
+            length, at, used, alive, overflow = carry
+            to = nxt[at].reshape(-1)
+            bit = 1 << road[to]
+            prev = jnp.repeat(used, 2)
+            good = has_next[at].reshape(-1) & jnp.repeat(alive, 2)
+            good = good & ((prev & bit) == 0)
+            keep = jnp.nonzero(good, size=size, fill_value=0)[0]
+            count = good.sum()
+            overflow = overflow | (count > size)
+            alive = (jnp.arange(size) < count) & ~overflow
+            return length + 1, to[keep], (prev | bit)[keep], alive, overflow
+
+        alive = (jnp.arange(size) < start.sum()) & run
+        carry = (jnp.int32(0), first, 1 << road[first], alive, start.sum() > size)
+        carry = jax.lax.while_loop(lambda c: c[3].any(), body, carry)
+        return carry[0], carry[4]
+
+    length, overflow = search(SMALL_FRONTIER, needed)
+    full, _ = search(FRONTIER, overflow)
+    return jnp.where(overflow, full, length)
 
 
 def blocked_nodes(node_owner, player):
