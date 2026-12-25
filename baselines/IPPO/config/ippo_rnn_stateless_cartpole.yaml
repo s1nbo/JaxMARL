@@ -1,0 +1,43 @@
+# Settings from Table 3 of Lu et al. (arXiv:2303.03982).
+"LR": 5e-5
+"NUM_ENVS": 64
+"NUM_STEPS": 1024
+"ENCODER_SIZES": [128, 256]
+"HIDDEN_SIZE": 256 # size of the GRU, and must equal the last encoder size
+"HEAD_SIZES": [128, 128] # hidden layers of the actor and of the critic
+"NETWORK_ACTIVATION": "leaky_relu"
+"RNN_TYPE": "s5" # "gru" or "s5"
+"S5_SSM_SIZE": 256
+"S5_N_LAYERS": 4
+"TOTAL_TIMESTEPS": 1.5e7
+"UPDATE_EPOCHS": 30
+"NUM_MINIBATCHES": 8
+"GAMMA": 0.99
+"GAE_LAMBDA": 1.0
+"CLIP_EPS": 0.2
+"SCALE_CLIP_EPS": False
+"ENT_COEF": 0.0
+"VF_COEF": 1.0
+"MAX_GRAD_NORM": 0.5
+"ANNEAL_LR": False
+"SEED": 0
+"NUM_SEEDS": 1
+"SAVE_PATH": "baselines/IPPO/checkpoints"
+
+# Hard. Easy is max_steps 200 and Medium is 400. The noisy task has max_steps 200 and
+# noise_sigma 0.1 (Easy), 0.2 (Medium) or 0.3 (Hard).
+"ENV_NAME": "stateless_cartpole"
+"ENV_KWARGS": {
+  "max_steps": 600,
+  "noise_sigma": 0.0,
+}
+
+# evaluate
+"TEST_DURING_TRAINING": True
+"TEST_INTERVAL": 0.05 # as a fraction of updates, i.e. log every 5% of training process
+"NUM_TEST_ENVS": 64 # number of episodes to average over, can affect performance
+
+# WandB Params
+"WANDB_MODE": "disabled"
+"ENTITY": ""
+"PROJECT": ""

@@ -46,6 +46,7 @@ envs_to_test = [
     "traffic_junction_grid",
     "predator_prey_grid",
     "repeat_previous",
+    "stateless_cartpole",
 ]
 
 submodule_envs = [

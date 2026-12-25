@@ -28,6 +28,7 @@ from .environments import (
     SimpleSpreadMPE,
     SimpleTagMPE,
     SimpleWorldCommMPE,
+    StatelessCartPole,
     SwitchRiddle,
     TrafficJunctionGrid,
 )
@@ -156,7 +157,11 @@ def make(env_id: str, **env_kwargs) -> MultiAgentEnv:
     elif env_id == "repeat_previous":
         env = RepeatPrevious(**env_kwargs)
 
-    # 12. JaxRobotarium Environments
+    # 12. Stateless CartPole (POPGym)
+    elif env_id == "stateless_cartpole":
+        env = StatelessCartPole(**env_kwargs)
+
+    # 13. JaxRobotarium Environments
     if env_id.startswith("JaxRobotarium"):
         if not SUBMODULE_ENVIRONMENTS:
             raise ValueError(
@@ -216,6 +221,7 @@ registered_envs = [
     "traffic_junction_grid",
     "predator_prey_grid",
     "repeat_previous",
+    "stateless_cartpole",
     "JaxRobotarium_navigation",
     "JaxRobotarium_discovery",
     "JaxRobotarium_material_transport",
