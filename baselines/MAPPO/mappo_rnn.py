@@ -20,6 +20,7 @@ from omegaconf import OmegaConf
 
 import jaxmarl
 import wandb
+from jaxmarl.networks.s5 import StackedS5
 from jaxmarl.wrappers.baselines import JaxMARLWrapper, LogWrapper
 
 
@@ -85,6 +86,20 @@ class ScannedRNN(nn.Module):
         return cell.initialize_carry(jax.random.PRNGKey(0), (batch_size, hidden_size))
 
 
+def make_memory(config):
+    if config["RNN_TYPE"] == "s5":
+        return StackedS5(config["S5_SSM_SIZE"], config["S5_N_LAYERS"])
+    return ScannedRNN()
+
+
+def initialize_memory(config, batch_size):
+    if config["RNN_TYPE"] == "s5":
+        return StackedS5.initialize_carry(
+            batch_size, config["S5_SSM_SIZE"], config["S5_N_LAYERS"]
+        )
+    return ScannedRNN.initialize_carry(batch_size, config["HIDDEN_SIZE"])
+
+
 class ActorRNN(nn.Module):
     action_dim: Sequence[int]
     config: Dict
@@ -100,7 +115,7 @@ class ActorRNN(nn.Module):
         embedding = nn.relu(embedding)
 
         rnn_in = (embedding, dones)
-        hidden, embedding = ScannedRNN()(hidden, rnn_in)
+        hidden, embedding = make_memory(self.config)(hidden, rnn_in)
 
         actor_mean = nn.Dense(
             self.config["HIDDEN_SIZE"],
@@ -131,7 +146,7 @@ class CriticRNN(nn.Module):
         embedding = nn.relu(embedding)
 
         rnn_in = (embedding, dones)
-        hidden, embedding = ScannedRNN()(hidden, rnn_in)
+        hidden, embedding = make_memory(self.config)(hidden, rnn_in)
 
         critic = nn.Dense(
             self.config["HIDDEN_SIZE"],
@@ -184,6 +199,10 @@ def make_train(config):
         else config["CLIP_EPS"]
     )
 
+    config["RNN_TYPE"] = config.get("RNN_TYPE", "gru")
+    if config["RNN_TYPE"] not in ("gru", "s5"):
+        raise ValueError(f"RNN_TYPE must be 'gru' or 's5', got {config['RNN_TYPE']}")
+
     env = MPEWorldStateWrapper(env)
     env = LogWrapper(env)
     test_env = LogWrapper(env)
@@ -208,9 +227,7 @@ def make_train(config):
             ),
             jnp.zeros((1, config["NUM_ENVS"])),
         )
-        ac_init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ENVS"], config["HIDDEN_SIZE"]
-        )
+        ac_init_hstate = initialize_memory(config, config["NUM_ENVS"])
         actor_network_params = actor_network.init(_rng_actor, ac_init_hstate, ac_init_x)
 
         cr_init_x = (
@@ -223,9 +240,7 @@ def make_train(config):
             ),  #  + env.observation_space(env.agents[0]).shape[0]
             jnp.zeros((1, config["NUM_ENVS"])),
         )
-        cr_init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ENVS"], config["HIDDEN_SIZE"]
-        )
+        cr_init_hstate = initialize_memory(config, config["NUM_ENVS"])
         critic_network_params = critic_network.init(
             _rng_critic, cr_init_hstate, cr_init_x
         )
@@ -263,12 +278,8 @@ def make_train(config):
         rng, _rng = jax.random.split(rng)
         reset_rng = jax.random.split(_rng, config["NUM_ENVS"])
         obsv, env_state = jax.vmap(env.reset, in_axes=(0,))(reset_rng)
-        ac_init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ACTORS"], config["HIDDEN_SIZE"]
-        )
-        cr_init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ACTORS"], config["HIDDEN_SIZE"]
-        )
+        ac_init_hstate = initialize_memory(config, config["NUM_ACTORS"])
+        cr_init_hstate = initialize_memory(config, config["NUM_ACTORS"])
 
         # TRAIN LOOP
         def _update_step(update_runner_state, unused):
@@ -403,7 +414,7 @@ def make_train(config):
                         # RERUN NETWORK
                         _, pi = actor_network.apply(
                             actor_params,
-                            init_hstate.squeeze(),
+                            init_hstate.squeeze(0),
                             (traj_batch.obs, traj_batch.done),
                         )
                         log_prob = pi.log_prob(traj_batch.action)
@@ -444,7 +455,7 @@ def make_train(config):
                         # RERUN NETWORK
                         _, value = critic_network.apply(
                             critic_params,
-                            init_hstate.squeeze(),
+                            init_hstate.squeeze(0),
                             (traj_batch.world_state, traj_batch.done),
                         )
 
@@ -667,9 +678,7 @@ def make_train(config):
             reset_rng = jax.random.split(_rng, config["NUM_TEST_ENVS"])
             init_obsv, env_state = jax.vmap(test_env.reset, in_axes=(0,))(reset_rng)
             init_dones = jnp.zeros((config["NUM_TEST_ACTORS"]), dtype=bool)
-            ac_hstate = ScannedRNN.initialize_carry(
-                config["NUM_TEST_ACTORS"], config["HIDDEN_SIZE"]
-            )
+            ac_hstate = initialize_memory(config, config["NUM_TEST_ACTORS"])
             rng, _rng = jax.random.split(rng)
 
             step_state = (
