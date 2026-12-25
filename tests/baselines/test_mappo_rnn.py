@@ -1,6 +1,7 @@
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 
@@ -23,3 +24,8 @@ def test_mappo_rnn_runs(rnn_type, tmp_path):
         text=True,
     )
     assert result.returncode == 0, result.stderr
+    (returns_file,) = tmp_path.rglob("*_returns.npy")
+    returns = np.load(returns_file)
+    assert returns.shape == (1, 20)  # (seeds, updates)
+    # Episodes last 40 steps and updates 16, so only some updates finish one.
+    assert np.isfinite(returns).any()

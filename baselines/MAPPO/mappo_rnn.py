@@ -617,7 +617,15 @@ def make_train(config):
                 rng,
                 test_metrics,
             )
-            return (runner_state, update_steps), metric
+            # Mean return of the episodes that ended in this update (nan if none did).
+            episode_return = jnp.nanmean(
+                jnp.where(
+                    metric["returned_episode"],
+                    metric["returned_episode_returns"],
+                    jnp.nan,
+                )
+            )
+            return (runner_state, update_steps), episode_return
 
         # greedy test
         def _get_greedy_metrics(rng, actor_params):
@@ -719,11 +727,11 @@ def make_train(config):
             _rng,
             test_metrics,
         )
-        runner_state, metric = jax.lax.scan(
+        runner_state, episode_returns = jax.lax.scan(
             _update_step, (runner_state, 0), None, config["NUM_UPDATES"]
         )
 
-        return {"runner_state": runner_state}
+        return {"runner_state": runner_state, "episode_returns": episode_returns}
 
     return train
 
@@ -764,6 +772,14 @@ def main(config):
             os.path.join(
                 save_dir, f"{alg_name}_{env_name}_seed{config['SEED']}_config.yaml"
             ),
+        )
+
+        # learning curves, shape (NUM_SEEDS, NUM_UPDATES)
+        np.save(
+            os.path.join(
+                save_dir, f"{alg_name}_{env_name}_seed{config['SEED']}_returns.npy"
+            ),
+            np.asarray(outs["episode_returns"]),
         )
 
         for i, rng in enumerate(rngs):
