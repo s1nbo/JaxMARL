@@ -87,7 +87,9 @@ graders:
 ## Catan
 
 `gradelab/games/catan.py` puts the Catan environment behind the same interface
-(`game: catan` in a config). Graders predict whether the player wins. No config for a
-Catan experiment exists yet. `view` is missing there, because `rewrite_past` is not
+(`game: catan` in a config). Graders predict whether the player wins. Players come from
+`baselines/IPPO/ippo_ff_catan.py`, which measures their strength: set
+`player_from: outputs/catan_{seed}`, where the braces take each of `player_seeds`.
+No config for a Catan experiment exists yet. `view` is missing there, because `rewrite_past` is not
 written for Catan, so `hints` (every deal that fits what the player saw counts
 equally) takes its place.

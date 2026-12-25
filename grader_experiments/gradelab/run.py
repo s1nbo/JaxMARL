@@ -125,6 +125,16 @@ def predict_positions(params, cfg, data, obs_dim, batch=64):
     return out
 
 
+def get_policy(game, cfg, seed, out_dir):
+    if "player_from" in cfg:
+        from gradelab.catan_player import load_player
+
+        return load_player(game, cfg["player_from"].format(seed=seed))
+    # returns at once if training has finished
+    params = train_player(game, cfg["player"], seed, out_dir)
+    return as_policy(game, cfg["player"], params)
+
+
 def main(config_path, only=()):
     cfg = yaml.safe_load(Path(config_path).read_text())
     game = make_game(cfg)
@@ -138,13 +148,12 @@ def main(config_path, only=()):
 
     for p in cfg["player_seeds"]:
         d = root / f"player_{p}"
-        if wanted("player"):
+        d.mkdir(exist_ok=True)
+        if wanted("player") and "player_from" not in cfg:
             train_player(game, cfg["player"], p, d)
         if not (wanted("positions") or wanted("graders")):
             continue
-        # returns at once if training has finished
-        params = train_player(game, cfg["player"], p, d)
-        policy = as_policy(game, cfg["player"], params)
+        policy = get_policy(game, cfg, p, d)
         if wanted("positions") and not (d / "positions.pkl").exists():
             # far from the seeds that make the graders' training games
             make_positions(game, policy, r_cfg, 1_000_000 + p, d / "positions.pkl")
