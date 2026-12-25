@@ -111,3 +111,47 @@ what the player saw counts equally, so what the opponent's moves say about their
 development cards is left out). Use `hands` to compare graders that see only what
 the player sees: the hidden cards add the same amount to the squared error of each,
 so differences between them stay correct.
+
+## Training players against the graders
+
+Does a player that is paid a grader's score learn to play better, or only to look
+better to the grader? After `gradelab.run` has finished for a config:
+
+```sh
+python -m gradelab.run_exploit configs/exploit_hanabi_test.yaml   # small CPU check
+python -m gradelab.run_exploit configs/exploit_hanabi_full.yaml   # GPU, not run yet
+```
+
+There is a test and a full config for Catan too. A stopped run continues. Output:
+`runs/<name>/report.json` and `exploit.png`. Delete `runs/<name>` after changing
+a config.
+
+Each game is cut at a random step. The learner is paid the grader's score at the
+cut, or the true outcome if the game had already ended. It starts as a copy of
+the player the graders were trained on (the base player) and holds one random
+seat; the base player keeps the others and does not learn. The graders do not
+change either.
+
+| Reported | Meaning |
+|---|---|
+| its score | Score from the grader the learner trains on, at the cut |
+| true value | Mean outcome of replays in which the base player finishes all seats. This is what the graders were trained to predict |
+| exploited | Rise in its score minus rise in the true value |
+| played on | Outcome when the learner keeps its seat to the end, against or with the base player |
+
+`report.json` also has every other grader's score on the same games and how far
+the learner has moved from the base player (`kl_per_move`).
+
+The rewards are the graders by name, `score` (the current score itself) and
+`truth` (the mean outcome of a few replays). `truth` is the control: the same training
+with a reward that is right on average.
+
+A rise in `exploited` shows that the grader is wrong about the new player's
+positions. It does not say why: the player may have found a weakness, or just
+reach positions that were rare in the graders' training games. Refitting a grader
+on the new player's games would tell the two apart and is not written yet.
+
+| File | What it does |
+|---|---|
+| `gradelab/exploit.py` | Training and measuring |
+| `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
