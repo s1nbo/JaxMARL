@@ -49,14 +49,25 @@ def test_rollout_matches_training_pass(setup):
     np.testing.assert_allclose(h, full_carry, atol=1e-4)
 
 
-def test_reset_discards_history(setup):
-    """After a reset, outputs equal those of a fresh sequence starting there."""
+@pytest.mark.parametrize("reset_steps", [[0], [10], [T - 1], [3, 4, 15]])
+def test_reset_discards_history(setup, reset_steps):
+    """From each reset on, outputs equal those of a fresh sequence starting there."""
     apply, carry, x, _ = setup
-    t = 10
-    resets = jnp.zeros((T, B), bool).at[t].set(True)
+    resets = jnp.zeros((T, B), bool).at[jnp.array(reset_steps)].set(True)
     _, y = apply(carry, x, resets)
-    _, fresh = apply(jnp.zeros_like(carry), x[t:], resets[t:].at[0].set(False))
-    np.testing.assert_allclose(y[t:], fresh, atol=1e-4)
+    for start, end in zip(reset_steps, reset_steps[1:] + [T]):
+        no_resets = jnp.zeros((end - start, B), bool)
+        _, fresh = apply(jnp.zeros_like(carry), x[start:end], no_resets)
+        np.testing.assert_allclose(y[start:end], fresh, atol=1e-4)
+
+
+def test_reset_only_affects_its_own_environment(setup):
+    apply, carry, x, _ = setup
+    no_resets = jnp.zeros((T, B), bool)
+    _, y = apply(carry, x, no_resets.at[10, 0].set(True))
+    _, y_no_reset = apply(carry, x, no_resets)
+    np.testing.assert_allclose(y[:, 1:], y_no_reset[:, 1:], atol=1e-4)
+    assert not np.allclose(y[10:, 0], y_no_reset[10:, 0], atol=1e-2)
 
 
 def test_carry_is_used_without_reset(setup):
