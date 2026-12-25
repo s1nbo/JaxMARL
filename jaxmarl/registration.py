@@ -14,6 +14,7 @@ from .environments import (
     Overcooked,
     OvercookedV2,
     PredatorPreyGrid,
+    RepeatPrevious,
     SimpleAdversaryMPE,
     SimpleCryptoMPE,
     SimpleFacmacMPE,
@@ -151,7 +152,11 @@ def make(env_id: str, **env_kwargs) -> MultiAgentEnv:
     elif env_id == "predator_prey_grid":
         env = PredatorPreyGrid(**env_kwargs)
 
-    # 11. JaxRobotarium Environments
+    # 11. Repeat Previous (POPGym)
+    elif env_id == "repeat_previous":
+        env = RepeatPrevious(**env_kwargs)
+
+    # 12. JaxRobotarium Environments
     if env_id.startswith("JaxRobotarium"):
         if not SUBMODULE_ENVIRONMENTS:
             raise ValueError(
@@ -210,6 +215,7 @@ registered_envs = [
     "jaxnav",
     "traffic_junction_grid",
     "predator_prey_grid",
+    "repeat_previous",
     "JaxRobotarium_navigation",
     "JaxRobotarium_discovery",
     "JaxRobotarium_material_transport",
