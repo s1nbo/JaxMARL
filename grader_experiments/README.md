@@ -4,7 +4,8 @@ When is a grader of an unfinished game wrong? A no-memory player plays, position
 are saved mid-game and replayed many times to estimate the true expected outcome,
 and graders that may read different amounts of information are compared with it.
 
-Nothing in `jaxmarl/` or `baselines/` is changed.
+Nothing in `baselines/` is changed. `jaxmarl/networks/s5.py` is an unmodified copy
+from branch `s5-dev` at c89c55e; change it there, not here.
 
 ## Run
 
@@ -92,6 +93,16 @@ graders:
   memory: {s5: "my_package.my_file:MyS5"}
   names: [score_fit, position, history_gru, history_s5, full]
 ```
+
+### Sinan's S5
+
+`gradelab/s5_memory.py` puts `jaxmarl/networks/s5.py` into the slot. Use it as
+`gradelab.s5_memory:S5`; `configs/hanabi_s5_test.yaml` and `configs/catan_s5_test.yaml`
+do. It has two layers and a state as large as `hidden`, which gives the memory about
+1.3 times the parameters of the GRU at 256.
+
+On the recall task in `tests/test_s5_memory.py` S5 needs more training than the GRU
+to reach the same error, so compare them only after both have stopped improving.
 
 ## Catan
 
