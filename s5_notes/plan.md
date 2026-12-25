@@ -59,3 +59,21 @@ that memory matters at all by adding a feed-forward baseline.
   Sinan's request. Still open in milestone 2: `mappo_rnn.py`, the paper environment,
   the dedicated reset tests and the questions for Alex. popjaxrl has no licence file,
   so the layer is adapted from lindermanlab/S5 (MIT).
+- 2026-12-25: `repeat_previous` environment added (492bb00). Rewards, dones and
+  observations are identical to popjaxrl's over 3 episodes per difficulty.
+  Reduced CPU run on Hard, commit 492bb00, max over updates of mean episode return
+  (random play is -0.5, perfect is 1):
+
+  | Run | seed 0 | seed 1 |
+  |---|---|---|
+  | JaxMARL S5 | 0.559 | 0.529 |
+  | JaxMARL GRU | -0.471 | -0.464 |
+  | popjaxrl S5 (on JAX 0.11.2) | 0.481 | not run |
+
+  Paper, full size, 8 seeds: S5 0.91 ± 0.01, GRU -0.46 ± 0.01. This is **not** a
+  reproduction: 2.62M steps instead of 15M, 15 epochs instead of 30, LR 5e-4 instead
+  of 5e-5, hidden and SSM size 128 instead of 256, 2 S5 layers instead of 4. S5 was
+  still improving when the runs stopped. Overrides on `ippo_rnn_repeat_previous.yaml`:
+  `HIDDEN_SIZE=128 S5_SSM_SIZE=128 S5_N_LAYERS=2 UPDATE_EPOCHS=15 LR=5e-4
+  TOTAL_TIMESTEPS=2621440 TEST_DURING_TRAINING=False`. Curves in `results/`.
+  The full run needs a GPU.
