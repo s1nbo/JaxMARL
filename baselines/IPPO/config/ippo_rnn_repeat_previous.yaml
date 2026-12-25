@@ -1,0 +1,40 @@
+# Settings from Table 3 of Lu et al. (arXiv:2303.03982). The encoder, actor and critic
+# in ippo_rnn.py are smaller than theirs.
+"LR": 5e-5
+"NUM_ENVS": 64
+"NUM_STEPS": 1024
+"HIDDEN_SIZE": 256
+"RNN_TYPE": "s5" # "gru" or "s5"
+"S5_SSM_SIZE": 256
+"S5_N_LAYERS": 4
+"TOTAL_TIMESTEPS": 1.5e7
+"UPDATE_EPOCHS": 30
+"NUM_MINIBATCHES": 8
+"GAMMA": 0.99
+"GAE_LAMBDA": 1.0
+"CLIP_EPS": 0.2
+"SCALE_CLIP_EPS": False
+"ENT_COEF": 0.0
+"VF_COEF": 1.0
+"MAX_GRAD_NORM": 0.5
+"ANNEAL_LR": False
+"SEED": 0
+"NUM_SEEDS": 1
+"SAVE_PATH": "baselines/IPPO/checkpoints"
+
+# Hard. Easy is num_decks 1, k 4 and Medium is num_decks 2, k 32.
+"ENV_NAME": "repeat_previous"
+"ENV_KWARGS": {
+  "num_decks": 3,
+  "k": 64,
+}
+
+# evaluate
+"TEST_DURING_TRAINING": True
+"TEST_INTERVAL": 0.05 # as a fraction of updates, i.e. log every 5% of training process
+"NUM_TEST_ENVS": 64 # number of episodes to average over, can affect performance
+
+# WandB Params
+"WANDB_MODE": "disabled"
+"ENTITY": ""
+"PROJECT": ""
