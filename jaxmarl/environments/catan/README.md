@@ -78,7 +78,7 @@ Official base game rules, including: the longest road bonus stays with its holde
 
 Two simplifications: players discard one after the other, starting with the one who rolled, and bank trades and building can be mixed freely after the roll.
 
-`tests/catan/test_against_catanatron.py` plays the same games here and in [Catanatron](https://github.com/bcollazo/catanatron) and compares legal actions and states after every action. The differences we know of are listed there.
+`tests/catan/test_against_catanatron.py` plays the same games here and in [Catanatron](https://github.com/bcollazo/catanatron) and compares legal actions and states after every action. The differences we know of are listed there. `test_against_fastcatan.py` does the same with four players against [fastCatan](https://github.com/s1nbo/fastcatan).
 
 ## Training
 
