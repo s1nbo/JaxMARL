@@ -1,0 +1,24 @@
+# The players and positions of hanabi_full.yaml with graders trained ten times
+# longer. Copy each player's player.msgpack and positions.pkl from
+# runs/hanabi_full to runs/hanabi_long_graders first, then only graders are made.
+label: ""
+out: runs/hanabi_long_graders
+game: hanabi
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+player:
+  total_timesteps: 1.0e+9
+  num_envs: 1024
+  num_steps: 128
+replays:
+  positions: 2000
+  replays: 512
+  deals: 1024
+  deal_batch: 64
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64
