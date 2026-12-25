@@ -8,9 +8,10 @@ label: "TEST RUN, Catan to 4 points, not a result"
 out: runs/catan_test
 game: catan
 game_settings: {victory_points: 4, max_steps: 400}
+pass_mark: 0.5
 player_from: runs/catan_test_players/{seed}
 player_seeds: [0, 1]
-grader_seeds: [0, 1]
+grader_seeds: [0]
 replays:
   positions: 200
   replays: 64
@@ -18,7 +19,7 @@ replays:
   turn_bins: 4
 graders:
   hidden: 64
-  rounds: 12
+  rounds: 80
   games_per_round: 128
   epochs: 2
   batch_games: 16

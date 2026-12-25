@@ -56,6 +56,15 @@ the weight in `view`; if it is low, raise `replays.deals`.
 Replay noise is subtracted from every error. Intervals are over independently
 trained players; with one player, over grader seeds only.
 
+## Wrong verdicts
+
+The report also counts `false_accept` (share of clearly bad positions a grader puts
+above the mark) and `false_reject` (share of clearly good positions it puts below).
+The mark is `pass_mark` in the config: 0.5 for Catan. Hanabi has no natural mark, so
+it is the average true outcome of the same player's positions in the same turn bin.
+Positions whose 95% replay interval covers the mark are left out and counted as
+`unclear`.
+
 ## What the S5 module must provide
 
 The history grader calls its memory exactly as JaxMARL's recurrent baselines call

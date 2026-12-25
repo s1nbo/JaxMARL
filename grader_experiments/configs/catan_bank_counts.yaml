@@ -10,6 +10,7 @@ label: ""
 out: runs/catan_bank_counts
 game: catan
 game_settings: {num_agents: 2, victory_points: 10, show_bank_counts: true}
+pass_mark: 0.5
 player_from: runs/catan_bank_counts_players/{seed}
 player_seeds: [0, 1, 2, 3, 4]
 grader_seeds: [0, 1, 2]
