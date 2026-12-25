@@ -20,14 +20,44 @@ def rmse(pred, truth, noise):
     return float(np.sqrt(max(np.mean((pred - truth) ** 2 - noise), 0.0)))
 
 
-def error_table(pos, preds, edges):
-    """Rows of error per grader, truth and turn bin for one player and seed."""
+def wrong_verdicts(pred, truth, noise, mark):
+    """How often a grader passes a bad position or fails a good one.
+
+    A position is good if its true expected outcome is above `mark`. Positions
+    whose 95% replay interval covers the mark are left out and counted apart.
+    """
+    clear = np.abs(truth - mark) > 1.96 * np.sqrt(noise)
+    good, passed = truth > mark, pred > mark
+
+    def share(event, among):
+        return float(event[among].mean()) if among.any() else None
+
+    return dict(
+        false_accept=share(passed, clear & ~good),
+        false_reject=share(~passed, clear & good),
+        clear_bad=int((clear & ~good).sum()),
+        clear_good=int((clear & good).sum()),
+        unclear=int((~clear).sum()),
+    )
+
+
+def error_table(pos, preds, edges, pass_mark="stage_mean"):
+    """Rows of error per grader, truth and turn bin for one player and seed.
+
+    `pass_mark` is a number (0.5 for a chance to win) or "stage_mean", the
+    average true outcome among this player's positions in the same turn bin.
+    """
     rows = []
     which = np.digitize(pos["turn"], edges) - 1
     for name, pred in preds.items():
         for truth in TRUTHS:
             if truth not in pos:
                 continue
+            if pass_mark == "stage_mean":
+                n = np.bincount(which)
+                mark = (np.bincount(which, pos[truth]) / np.maximum(n, 1))[which]
+            else:
+                mark = np.full(len(which), float(pass_mark))
             for b in [-1, *range(len(edges) - 1)]:
                 m = np.ones_like(which, bool) if b < 0 else which == b
                 if not m.any():
@@ -42,6 +72,7 @@ def error_table(pos, preds, edges):
                         positions=int(m.sum()),
                         rmse=rmse(pred[m], t, noise),
                         bias=float(np.mean(pred[m] - t)),
+                        **wrong_verdicts(pred[m], t, noise, mark[m]),
                     )
                 )
     return rows
@@ -61,6 +92,11 @@ def paired_gain(pos, better, worse, truth, rng, n_boot=2000):
 
 # 97.5% point of Student's t for 1 to 9 degrees of freedom
 T975 = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26]
+
+
+def mean_known(values):
+    values = [v for v in values if v is not None]
+    return float(np.mean(values)) if values else None
 
 
 def summarise(rows):
@@ -98,6 +134,8 @@ def summarise(rows):
                 n=n,
                 interval_over=over,
                 bias=float(np.mean([r["bias"] for r in rs])),
+                false_accept=mean_known([r["false_accept"] for r in rs]),
+                false_reject=mean_known([r["false_reject"] for r in rs]),
             )
         )
     return out

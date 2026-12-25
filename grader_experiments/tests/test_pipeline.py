@@ -153,3 +153,18 @@ def test_truths_agree_with_real_outcomes_on_average():
     for name in ("hands", "view"):
         d = np.asarray(y - out[name])
         assert abs(d.mean()) < 4 * d.std() / np.sqrt(len(d)), name
+
+
+def test_wrong_verdicts():
+    truth = np.array([0.1, 0.2, 0.8, 0.9, 0.52])
+    pred = np.array([0.7, 0.3, 0.6, 0.4, 0.1])
+    out = evaluate.wrong_verdicts(pred, truth, np.full(5, 0.05**2), 0.5)
+    assert out["false_accept"] == 0.5 and out["false_reject"] == 0.5
+    assert (out["clear_bad"], out["clear_good"], out["unclear"]) == (2, 2, 1)
+    # each stage is judged against its own average
+    pos = dict(turn=np.array([0, 0, 9, 9]), hands=np.array([1.0, 3.0, 7.0, 9.0]))
+    pos["hands_noise"] = np.zeros(4)
+    pred = np.array([1.5, 2.5, 7.5, 7.9])
+    rows = evaluate.error_table(pos, {"g": pred}, np.array([0, 5, 10]))
+    whole = next(r for r in rows if r["bin"] == "all")
+    assert whole["false_accept"] == 0.0 and whole["false_reject"] == 0.5

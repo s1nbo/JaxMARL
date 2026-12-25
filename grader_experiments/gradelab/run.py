@@ -175,6 +175,7 @@ def report(cfg, game, root, g_cfg, r_cfg):
             datas[p] = pickle.load(f)
     turns = np.concatenate([d["rows"]["turn"] for d in datas.values()])
     edges = evaluate.bins_by_turn(turns, r_cfg["turn_bins"])
+    pass_mark = cfg.get("pass_mark", "stage_mean")
     rows, gains, info = [], [], []
     for p, data in datas.items():
         pos = data["rows"]
@@ -213,7 +214,7 @@ def report(cfg, game, root, g_cfg, r_cfg):
             )
             preds = predict_positions(params, g_cfg, data, game.obs_dim)
             preds = {k: v * game.outcome_scale for k, v in preds.items()}
-            for r in evaluate.error_table(pos, preds, edges):
+            for r in evaluate.error_table(pos, preds, edges, pass_mark):
                 rows.append(dict(player=p, grader_seed=s, **r))
             rng = np.random.default_rng(0)
             for truth in evaluate.TRUTHS:
@@ -239,13 +240,19 @@ def report(cfg, game, root, g_cfg, r_cfg):
     evaluate.write_json(root / "report.json", result)
     for i in info:
         print(json.dumps(i))
-    print(f"{'grader':12s} {'truth':6s} {'rmse':>7s} {'ci95':>7s} {'bias':>7s}")
+    print(
+        f"{'grader':12s} {'truth':6s} {'rmse':>7s} {'ci95':>7s} {'bias':>7s} "
+        f"{'f.accept':>8s} {'f.reject':>8s}"
+    )
     for r in result["summary"]:
         if r["bin"] == "all":
-            ci = "-" if r["ci95"] is None else f"{r['ci95']:.3f}"
+            ci, fa, fr = (
+                "-" if r[k] is None else f"{r[k]:.3f}"
+                for k in ("ci95", "false_accept", "false_reject")
+            )
             print(
                 f"{r['grader']:12s} {r['truth']:6s} {r['rmse']:7.3f} {ci:>7s} "
-                f"{r['bias']:7.3f}"
+                f"{r['bias']:7.3f} {fa:>8s} {fr:>8s}"
             )
     try:
         from gradelab.plot import plot_report
