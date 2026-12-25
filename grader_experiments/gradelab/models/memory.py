@@ -41,9 +41,7 @@ class GRU(nn.Module):
     @nn.compact
     def __call__(self, carry, x):
         ins, resets = x
-        carry = jnp.where(
-            resets[:, None], self.initialize_carry(*ins.shape), carry
-        )
+        carry = jnp.where(resets[:, None], self.initialize_carry(*ins.shape), carry)
         return nn.GRUCell(features=ins.shape[1])(carry, ins)
 
     @staticmethod
