@@ -22,6 +22,7 @@ from .overcooked_v2 import OvercookedV2, overcooked_v2_layouts
 from .predator_prey_grid import PredatorPreyGrid
 from .repeat_previous import RepeatPrevious
 from .smax import SMAX, HeuristicEnemySMAX, LearnedPolicyEnemySMAX
+from .stateless_cartpole import StatelessCartPole
 from .storm import InTheGrid, InTheGrid_2p, InTheMatrix
 from .switch_riddle import SwitchRiddle
 from .traffic_junction_grid import TrafficJunctionGrid
@@ -89,6 +90,7 @@ __all__ = [
     "SMAX",
     "HeuristicEnemySMAX",
     "LearnedPolicyEnemySMAX",
+    "StatelessCartPole",
     "InTheGrid",
     "InTheGrid_2p",
     "InTheMatrix",
