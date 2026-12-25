@@ -1,9 +1,11 @@
-# Settings from Table 3 of Lu et al. (arXiv:2303.03982). The encoder, actor and critic
-# in ippo_rnn.py are smaller than theirs.
+# Settings from Table 3 of Lu et al. (arXiv:2303.03982).
 "LR": 5e-5
 "NUM_ENVS": 64
 "NUM_STEPS": 1024
-"HIDDEN_SIZE": 256
+"ENCODER_SIZES": [128, 256]
+"HIDDEN_SIZE": 256 # size of the GRU, and must equal the last encoder size
+"HEAD_SIZES": [128, 128] # hidden layers of the actor and of the critic
+"NETWORK_ACTIVATION": "leaky_relu"
 "RNN_TYPE": "s5" # "gru" or "s5"
 "S5_SSM_SIZE": 256
 "S5_N_LAYERS": 4

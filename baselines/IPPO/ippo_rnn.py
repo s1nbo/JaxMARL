@@ -69,12 +69,15 @@ class ActorCriticRNN(nn.Module):
     @nn.compact
     def __call__(self, hidden, x):
         obs, dones = x
-        embedding = nn.Dense(
-            self.config["FC_DIM_SIZE"],
-            kernel_init=orthogonal(np.sqrt(2)),
-            bias_init=constant(0.0),
-        )(obs)
-        embedding = nn.relu(embedding)
+        activation = getattr(nn, self.config["NETWORK_ACTIVATION"])
+        embedding = obs
+        for size in self.config["ENCODER_SIZES"]:
+            embedding = nn.Dense(
+                size,
+                kernel_init=orthogonal(np.sqrt(2)),
+                bias_init=constant(0.0),
+            )(embedding)
+            embedding = activation(embedding)
 
         rnn_in = (embedding, dones)
         if self.config["RNN_TYPE"] == "s5":
@@ -83,24 +86,24 @@ class ActorCriticRNN(nn.Module):
             memory = ScannedRNN()
         hidden, embedding = memory(hidden, rnn_in)
 
-        actor_mean = nn.Dense(
-            self.config["GRU_HIDDEN_DIM"],
-            kernel_init=orthogonal(2),
-            bias_init=constant(0.0),
-        )(embedding)
-        actor_mean = nn.relu(actor_mean)
+        actor_mean = embedding
+        for size in self.config["HEAD_SIZES"]:
+            actor_mean = nn.Dense(
+                size, kernel_init=orthogonal(2), bias_init=constant(0.0)
+            )(actor_mean)
+            actor_mean = activation(actor_mean)
         actor_mean = nn.Dense(
             self.action_dim, kernel_init=orthogonal(0.01), bias_init=constant(0.0)
         )(actor_mean)
 
         pi = distrax.Categorical(logits=actor_mean)
 
-        critic = nn.Dense(
-            self.config["FC_DIM_SIZE"],
-            kernel_init=orthogonal(2),
-            bias_init=constant(0.0),
-        )(embedding)
-        critic = nn.relu(critic)
+        critic = embedding
+        for size in self.config["HEAD_SIZES"]:
+            critic = nn.Dense(size, kernel_init=orthogonal(2), bias_init=constant(0.0))(
+                critic
+            )
+            critic = activation(critic)
         critic = nn.Dense(1, kernel_init=orthogonal(1.0), bias_init=constant(0.0))(
             critic
         )
@@ -145,8 +148,13 @@ def make_train(config):
         if config["SCALE_CLIP_EPS"]
         else config["CLIP_EPS"]
     )
-    config["FC_DIM_SIZE"] = config["HIDDEN_SIZE"]
     config["GRU_HIDDEN_DIM"] = config["HIDDEN_SIZE"]
+    # Layer sizes before the memory, and of the actor and critic heads after it.
+    config["ENCODER_SIZES"] = config.get("ENCODER_SIZES", [config["HIDDEN_SIZE"]])
+    config["HEAD_SIZES"] = config.get("HEAD_SIZES", [config["HIDDEN_SIZE"]])
+    config["NETWORK_ACTIVATION"] = config.get("NETWORK_ACTIVATION", "relu")
+    if config["ENCODER_SIZES"][-1] != config["HIDDEN_SIZE"]:
+        raise ValueError("The last of ENCODER_SIZES must equal HIDDEN_SIZE")
     config["RNN_TYPE"] = config.get("RNN_TYPE", "gru")
     if config["RNN_TYPE"] not in ("gru", "s5"):
         raise ValueError(f"RNN_TYPE must be 'gru' or 's5', got {config['RNN_TYPE']}")
@@ -309,7 +317,7 @@ def make_train(config):
                         # RERUN NETWORK
                         _, pi, value = network.apply(
                             params,
-                            init_hstate.squeeze(),
+                            init_hstate.squeeze(0),
                             (traj_batch.obs, traj_batch.done),
                         )
                         log_prob = pi.log_prob(traj_batch.action)
@@ -495,7 +503,15 @@ def make_train(config):
                 rng,
                 test_metrics,
             )
-            return (runner_state, update_steps), metric
+            # Mean return of the episodes that ended in this update (nan if none did).
+            episode_return = jnp.nanmean(
+                jnp.where(
+                    metric["returned_episode"],
+                    metric["returned_episode_returns"],
+                    jnp.nan,
+                )
+            )
+            return (runner_state, update_steps), episode_return
 
         # greedy test
         def _get_greedy_metrics(rng, actor_params):
@@ -597,10 +613,10 @@ def make_train(config):
             _rng,
             test_metrics,
         )
-        runner_state, metric = jax.lax.scan(
+        runner_state, episode_returns = jax.lax.scan(
             _update_step, (runner_state, 0), None, config["NUM_UPDATES"]
         )
-        return {"runner_state": runner_state}
+        return {"runner_state": runner_state, "episode_returns": episode_returns}
 
     return train
 
@@ -638,6 +654,14 @@ def main(config):
             os.path.join(
                 save_dir, f"{alg_name}_{env_name}_seed{config['SEED']}_config.yaml"
             ),
+        )
+
+        # learning curves, shape (NUM_SEEDS, NUM_UPDATES)
+        np.save(
+            os.path.join(
+                save_dir, f"{alg_name}_{env_name}_seed{config['SEED']}_returns.npy"
+            ),
+            np.asarray(outs["episode_returns"]),
         )
 
         for i, rng in enumerate(rngs):
