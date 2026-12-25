@@ -1,0 +1,21 @@
+# The players and positions of catan_full.yaml with graders trained five times
+# longer. Copy each player's positions.pkl from runs/catan_full to
+# runs/catan_full_long_graders first, then only graders are made.
+label: ""
+out: runs/catan_full_long_graders
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+pass_mark: 0.5
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 256
+  epochs: 2
+  batch_games: 32
