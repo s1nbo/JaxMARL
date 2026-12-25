@@ -7,7 +7,12 @@ import jax.numpy as jnp
 import numpy as np
 
 from jaxmarl.environments.catan import roads
-from jaxmarl.environments.catan.board import EDGE_NODES, NODE_EDGES, NUM_EDGES
+from jaxmarl.environments.catan.board import (
+    EDGE_NODES,
+    NODE_EDGES,
+    NUM_EDGES,
+    TILE_NODES,
+)
 
 EDGES = [tuple(int(n) for n in e) for e in EDGE_NODES]
 batched = jax.jit(jax.vmap(roads.longest_road))
@@ -53,6 +58,28 @@ def test_matches_brute_force():
         expected.append(max(trails_per_length(mine, blocked)))
     got = batched(jnp.array(masks), jnp.array(blocks))
     np.testing.assert_array_equal(got, expected)
+
+
+def test_full_search_takes_over(monkeypatch):
+    """With a tiny first search nearly every network needs the full one."""
+    monkeypatch.setattr(roads, "SMALL_FRONTIER", 4)
+    rng = random.Random(2)
+    networks = [random_network(rng, 15) for _ in range(200)]
+    masks = jnp.array([np.isin(np.arange(72), list(m)) for m in networks])
+    got = jax.vmap(lambda m: roads.longest_road(m, jnp.zeros(54, bool)))(masks)
+    np.testing.assert_array_equal(got, [max(trails_per_length(m)) for m in networks])
+
+
+def test_rings():
+    """Rings have no end to start from, which the search handles separately."""
+    rings = [
+        {e for e, ends in enumerate(EDGES) if set(ends) <= set(corners)}
+        for corners in TILE_NODES.tolist()
+    ]
+    networks = [a | b for a in rings for b in rings]
+    masks = jnp.array([np.isin(np.arange(72), list(m)) for m in networks])
+    got = batched(masks, jnp.zeros((len(networks), 54), bool))
+    np.testing.assert_array_equal(got, [max(trails_per_length(m)) for m in networks])
 
 
 def test_no_roads():
