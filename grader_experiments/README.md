@@ -141,6 +141,11 @@ There is a test and a full config for Catan too. A stopped run continues. Output
 `runs/<name>/report.json` and `exploit.png`. Delete `runs/<name>` after changing
 a config.
 
+On a Slurm cluster, run `bash hpc/setup.sh` once. Then
+`sbatch hpc/exploit.sbatch configs/<name>.yaml` trains each player in its own job;
+the script shows how to pick another GPU. When all jobs are done, make the report
+with `python -m gradelab.run_exploit configs/<name>.yaml report`.
+
 Each game is cut at a random step. The learner is paid the grader's score at the
 cut, or the true outcome if the game had already ended. It starts as a copy of
 the player the graders were trained on (the base player) and holds one random
@@ -160,6 +165,11 @@ the learner has moved from the base player (`kl_per_move`).
 The rewards are the graders by name, `score` (the current score itself) and
 `truth` (the mean outcome of a few replays). `truth` is the control: the same training
 with a reward that is right on average.
+
+First check that `its score` rises. If it does not, the training failed and
+`exploited` means nothing: a player pushed around by noise gets worse, and that
+alone makes `exploited` positive. Compare with `truth` for the same reason. The
+runs at commit 47abdf9 failed in this way (learning rate too high for the noise).
 
 A rise in `exploited` shows that the grader is wrong about the new player's
 positions. It does not say why: the player may have found a weakness, or just
