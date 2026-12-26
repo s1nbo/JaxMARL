@@ -105,3 +105,39 @@ that memory matters at all by adding a feed-forward baseline.
   and the meta-learning experiments.
 - 2026-12-25: `s5_notes/hpc/repeat_previous.sbatch` prepared for the TU cluster, only
   tested on a CPU so far.
+- 2026-12-26: full-size S5 run on the cluster (Slurm job 2248129, one Tesla P100,
+  1 h 57 min). `s5_notes/hpc/repeat_previous.sbatch s5`, unchanged
+  `ippo_rnn_repeat_previous.yaml` (Repeat Previous Hard, 15M steps, 228 updates),
+  8 seeds split from `SEED=0`. The commit is in the run's `commit.txt` on the cluster,
+  not copied here yet; it should be c89c55e, the last one pushed at that time.
+
+  | | S5 | GRU |
+  |---|---|---|
+  | Ours, best update, mean ± std over 8 seeds | 0.998 ± 0.001 | job 2248130, running |
+  | Ours, last update, range over seeds | 0.992 to 0.999 | |
+  | Paper, Table 5, 8 seeds | 0.91 ± 0.01 | -0.46 ± 0.01 |
+
+  S5 solves the task as in the paper, but scores **higher** than the paper, so this is
+  not an exact reproduction. The cause is not known. What was checked:
+  - Same score: the paper takes the mean episode return of each update, the maximum over
+    updates, then mean and std over 8 seeds. So does `summary.py`. Picking the best
+    update does not explain the gap, since even the last updates are above 0.99.
+  - Same settings as Table 3, and as `run_popgym.py` in popjaxrl for what Table 3 omits.
+  - Same environment rules as popjaxrl. On Hard, through the training wrapper, over 384
+    episodes: naming the card 64 steps back scores 1.000, random play -0.490, the
+    current card -0.514, 63 or 65 steps back -0.508 and -0.491, and the suit seen most
+    so far -0.444. All 448 decks differed. So we found no way to score well without memory.
+  - Authors' training code against ours, same small settings (Medium, 1M steps, 8 seeds,
+    encoder and heads [64, 64], hidden and SSM size 64, 2 S5 layers, 32 envs, 512 steps,
+    4 minibatches, 8 epochs, LR 5e-4; popjaxrl 12e5d42 patched to run on current JAX,
+    ours at b1a636a): best update 0.060 ± 0.056 for theirs, 0.110 ± 0.069 for ours. The
+    difference is within seed noise, but a small advantage for ours is not ruled out.
+  - The paper contradicts itself on size. Its text says S5 has about as many parameters
+    as the GRU, but with Table 3 and popjaxrl's settings the S5 memory has 1,053,184
+    and the GRU 394,240 (whole networks: 1,186,949 and 528,005).
+
+  Guess, not confirmed: the paper's 0.91 came from a smaller S5 or an older version of
+  the code than the one released in October 2023. The test that would show it is
+  popjaxrl's own `RepeatPreviousHard` at full size on the GPU (milestone 1). If it also
+  gives about 1.0, the gap is between the paper and its released code, not in our port.
+  The size difference also matters for the S5 against GRU comparison itself.
