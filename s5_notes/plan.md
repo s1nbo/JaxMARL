@@ -154,3 +154,8 @@ that memory matters at all by adding a feed-forward baseline.
   unchanged in both scripts. No PR branch exists yet.
   MAPPO on Repeat Previous Easy, small CPU run (3 seeds from `SEED=0`, 1M steps, hidden and
   SSM size 64, 2 S5 layers, code of mappo-repeat-previous), best update: S5 0.999 ± 0.000, GRU 0.983 ± 0.006.
+- 2026-12-26: four benchmark trials on the cluster (jobs 2253097 to 2253100, commit e2d7604).
+  MAPPO on Repeat Previous (S5 and GRU) and on traffic junction (GRU) ran through. MAPPO on
+  predator-prey with the GRU ran out of memory with 10 seeds, so that setting now runs 5
+  seeds per job, 4 jobs per memory type. Not tried on the GPU yet. Times, memory and the
+  job commands are in `hpc/benchmark_runs.md`.
