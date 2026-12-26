@@ -147,3 +147,10 @@ that memory matters at all by adding a feed-forward baseline.
   S5 clearly beats it here. It took 5 h 35 min against 1 h 57 min for S5, about 2.9 times
   as long; the paper reports more than 6 times, on other hardware. Still open: why our S5
   scores above the paper's 0.91.
+- 2026-12-26: scope of the first pull request: S5 plus Repeat Previous, as Alex asked for S5
+  with one environment from the original paper. CartPole stays out. The text is in
+  `pr_draft.md`, the missing 20-seed runs in `hpc/benchmark_runs.md`. Trial of the change
+  on upstream `main` (3f4f3d3): 24 files, +736 -52, ruff and pyright clean, GRU training
+  unchanged in both scripts. No PR branch exists yet.
+  MAPPO on Repeat Previous Easy, small CPU run (3 seeds from `SEED=0`, 1M steps, hidden and
+  SSM size 64, 2 S5 layers, code of mappo-repeat-previous), best update: S5 0.999 ± 0.000, GRU 0.983 ± 0.006.
