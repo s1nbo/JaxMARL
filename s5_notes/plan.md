@@ -141,3 +141,7 @@ that memory matters at all by adding a feed-forward baseline.
   popjaxrl's own `RepeatPreviousHard` at full size on the GPU (milestone 1). If it also
   gives about 1.0, the gap is between the paper and its released code, not in our port.
   The size difference also matters for the S5 against GRU comparison itself.
+- 2026-12-26: `s5_notes/hpc/popjaxrl.sbatch` prepared to run popjaxrl's own S5 at full size
+  on the cluster, from a separate clone with none of its code in this repo. It uses our
+  environment (JAX 0.12.2), not the versions popjaxrl pins, so a difference caused by
+  JAX versions would not show. Only tested on a CPU with 1 seed and 1 or 2 updates.
