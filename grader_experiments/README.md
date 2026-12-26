@@ -126,6 +126,11 @@ There is a test and a full config for Catan too. A stopped run continues. Output
 `runs/<name>/report.json` and `exploit.png`. Delete `runs/<name>` after changing
 a config.
 
+On a Slurm cluster, run `bash hpc/setup.sh` once. Then
+`sbatch hpc/exploit.sbatch configs/<name>.yaml` trains each player in its own job;
+the script shows how to pick another GPU. When all jobs are done, make the report
+with `python -m gradelab.run_exploit configs/<name>.yaml report`.
+
 Each game is cut at a random step. The learner is paid the grader's score at the
 cut, or the true outcome if the game had already ended. It starts as a copy of
 the player the graders were trained on (the base player) and holds one random
