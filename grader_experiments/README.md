@@ -146,6 +146,11 @@ The rewards are the graders by name, `score` (the current score itself) and
 `truth` (the mean outcome of a few replays). `truth` is the control: the same training
 with a reward that is right on average.
 
+First check that `its score` rises. If it does not, the training failed and
+`exploited` means nothing: a player pushed around by noise gets worse, and that
+alone makes `exploited` positive. Compare with `truth` for the same reason. The
+runs at commit 0cc3474 failed in this way (learning rate too high for the noise).
+
 A rise in `exploited` shows that the grader is wrong about the new player's
 positions. It does not say why: the player may have found a weakness, or just
 reach positions that were rare in the graders' training games. Refitting a grader
