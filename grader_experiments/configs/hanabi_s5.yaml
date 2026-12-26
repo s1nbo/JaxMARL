@@ -1,11 +1,12 @@
 # hanabi_long_graders.yaml with the S5 grader added. Copy each player's
 # player.msgpack, positions.pkl and graders_0.pkl from runs/hanabi_long_graders to runs/hanabi_s5
-# first. Then only S5 is trained, on the same games as the other graders.
+# first. Then seed 0 trains only S5, on the same games as the other graders, and
+# seeds 1 and 2 train all of them.
 label: ""
 out: runs/hanabi_s5
 game: hanabi
 player_seeds: [0, 1, 2, 3, 4]
-grader_seeds: [0]
+grader_seeds: [0, 1, 2]
 player:
   total_timesteps: 1.0e+9
   num_envs: 1024

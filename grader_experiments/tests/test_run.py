@@ -2,6 +2,7 @@ import pickle
 
 import jax
 import numpy as np
+import pytest
 import yaml
 from gradelab import graders, run
 
@@ -35,3 +36,16 @@ def test_adding_a_grader_trains_only_the_new_one(tmp_path, monkeypatch):
     same = lambda a, b: jax.tree.map(np.testing.assert_array_equal, a, b)  # noqa: E731
     same(first["position"], both["position"])
     same(alone["history_gru"], both["history_gru"])
+
+
+def test_a_job_can_work_on_one_player(tmp_path):
+    cfg = dict(game="hanabi", out=str(tmp_path), player_seeds=[0, 1], grader_seeds=[])
+    (tmp_path / "c.yaml").write_text(yaml.safe_dump(cfg))
+    path = tmp_path / "c.yaml"
+    with pytest.raises(ValueError, match="Unknown player"):
+        run.main(path, only=("graders", "player=2"))
+    for stages in (("player=1",), ("graders", "report", "player=1")):
+        with pytest.raises(ValueError, match="needs a stage"):
+            run.main(path, only=stages)
+    folders = lambda: sorted(d.name for d in tmp_path.glob("player_*"))  # noqa: E731
+    assert folders() == []

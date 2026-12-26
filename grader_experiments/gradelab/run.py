@@ -143,10 +143,18 @@ def main(config_path, only=()):
     g_cfg = {**graders.DEFAULTS, **cfg.get("graders", {})}
     r_cfg = {**REPLAY_DEFAULTS, **cfg.get("replays", {})}
 
+    # with player=N, several jobs can work on one run; make the report when all are done
+    picked = [int(a.removeprefix("player=")) for a in only if a.startswith("player=")]
+    only = [a for a in only if not a.startswith("player=")]
+    if set(picked) - set(cfg["player_seeds"]):
+        raise ValueError(f"Unknown player in {picked}")
+    if picked and (not only or "report" in only):
+        raise ValueError("player=... needs a stage, and does not work with report")
+
     def wanted(stage):
         return not only or stage in only
 
-    for p in cfg["player_seeds"]:
+    for p in picked or cfg["player_seeds"]:
         d = root / f"player_{p}"
         d.mkdir(exist_ok=True)
         if wanted("player") and "player_from" not in cfg:

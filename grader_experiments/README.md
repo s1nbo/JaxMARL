@@ -5,7 +5,7 @@ are saved mid-game and replayed many times to estimate the true expected outcome
 and graders that may read different amounts of information are compared with it.
 
 Nothing in `baselines/` is changed. `jaxmarl/networks/s5.py` is an unmodified copy
-from branch `s5-dev` at save-mappo-curves; change it there, not here.
+from branch `s5-dev` at e2d7604; change it there, not here.
 
 ## Run
 
@@ -94,6 +94,12 @@ graders:
   memory: {s5: "my_package.my_file:MyS5"}
   names: [score_fit, position, history_gru, history_s5, full]
 ```
+
+### On a Slurm cluster
+
+After `bash hpc/setup.sh`, `sbatch hpc/graders.sbatch configs/catan_s5.yaml` trains each
+player's graders in its own job, and `sbatch hpc/graders_report.sbatch configs/catan_s5.yaml`
+makes the report when all are done. Both take several configs.
 
 ### Sinan's S5
 
