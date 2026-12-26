@@ -159,11 +159,23 @@ def main(config_path, only=()):
             make_positions(game, policy, r_cfg, 1_000_000 + p, d / "positions.pkl")
         for s in cfg["grader_seeds"]:
             out = d / f"graders_{s}.pkl"
-            if wanted("graders") and not out.exists():
-                trained = graders.train_graders(
-                    g_cfg, game_maker(game, policy), game.obs_dim, 1000 * p + s
+            if not wanted("graders"):
+                continue
+            # a grader added to the config later joins the ones already trained
+            trained = pickle.loads(out.read_bytes()) if out.exists() else {}
+            missing = [n for n in g_cfg["names"] if n not in trained]
+            if missing:
+                trained |= jax.device_get(
+                    graders.train_graders(
+                        {**g_cfg, "names": missing},
+                        game_maker(game, policy),
+                        game.obs_dim,
+                        1000 * p + s,
+                    )
                 )
-                out.write_bytes(pickle.dumps(jax.device_get(trained)))
+                tmp = out.with_suffix(".tmp")
+                tmp.write_bytes(pickle.dumps(trained))
+                tmp.replace(out)
     if wanted("report"):
         report(cfg, game, root, g_cfg, r_cfg)
 

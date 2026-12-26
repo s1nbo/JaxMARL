@@ -18,7 +18,8 @@ python -m gradelab.run configs/hanabi_full.yaml   # sized for a 12 GB GPU, not r
 ```
 
 A stopped run continues where it was. Output: `runs/<name>/report.json` and
-`error_by_turn.png`. Delete `runs/<name>` after changing a config.
+`error_by_turn.png`. Delete `runs/<name>` after changing a config. The one exception is
+adding a grader to `names`: only the new one is trained, on the same games as the others.
 
 ## Parts
 
@@ -100,6 +101,9 @@ graders:
 `gradelab.s5_memory:S5`; `configs/hanabi_s5_test.yaml` and `configs/catan_s5_test.yaml`
 do. It has two layers and a state as large as `hidden`, which gives the memory about
 1.3 times the parameters of the GRU at 256.
+
+`configs/catan_s5.yaml` and `configs/hanabi_s5.yaml` add S5 to the graders that were
+trained longest.
 
 On the recall task in `tests/test_s5_memory.py` S5 needs more training than the GRU
 to reach the same error, so compare them only after both have stopped improving.
