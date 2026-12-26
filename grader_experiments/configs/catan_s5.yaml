@@ -1,0 +1,23 @@
+# catan_full_long_graders.yaml with the S5 grader added. Copy each player's
+# positions.pkl and graders_0.pkl from runs/catan_full_long_graders to runs/catan_s5
+# first. Then only S5 is trained, on the same games as the other graders.
+label: ""
+out: runs/catan_s5
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+pass_mark: 0.5
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  names: [score_fit, position, history_gru, full, history_s5]
+  memory: {s5: "gradelab.s5_memory:S5"}
+  hidden: 256
+  rounds: 2000
+  games_per_round: 256
+  epochs: 2
+  batch_games: 32
