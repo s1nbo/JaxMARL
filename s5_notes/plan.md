@@ -113,8 +113,8 @@ that memory matters at all by adding a feed-forward baseline.
 
   | | S5 | GRU |
   |---|---|---|
-  | Ours, best update, mean ± std over 8 seeds | 0.998 ± 0.001 | job 2248130, running |
-  | Ours, last update, range over seeds | 0.992 to 0.999 | |
+  | Ours, best update, mean ± std over 8 seeds | 0.998 ± 0.001 | -0.479 ± 0.010 |
+  | Ours, last update, range over seeds | 0.992 to 0.999 | -0.501 to -0.454 |
   | Paper, Table 5, 8 seeds | 0.91 ± 0.01 | -0.46 ± 0.01 |
 
   S5 solves the task as in the paper, but scores **higher** than the paper, so this is
@@ -145,3 +145,9 @@ that memory matters at all by adding a feed-forward baseline.
   on the cluster, from a separate clone with none of its code in this repo. It uses our
   environment (JAX 0.12.2), not the versions popjaxrl pins, so a difference caused by
   JAX versions would not show. Only tested on a CPU with 1 seed and 1 or 2 updates.
+- 2026-12-26: full-size GRU run finished (Slurm job 2248130, same script with `gru`, same
+  settings and seeds as the S5 run, commit also in its `commit.txt`). The scores are in the
+  table above. The GRU stays near random play (-0.49), as in the paper (-0.46 ± 0.01), so
+  S5 clearly beats it here. It took 5 h 35 min against 1 h 57 min for S5, about 2.9 times
+  as long; the paper reports more than 6 times, on other hardware. Still open: why our S5
+  scores above the paper's 0.91.
