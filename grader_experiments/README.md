@@ -154,7 +154,7 @@ with a reward that is right on average.
 First check that `its score` rises. If it does not, the training failed and
 `exploited` means nothing: a player pushed around by noise gets worse, and that
 alone makes `exploited` positive. Compare with `truth` for the same reason. The
-runs at commit long-catan-configs failed in this way (learning rate too high for the noise).
+runs at commit 47abdf9 failed in this way (learning rate too high for the noise).
 
 A rise in `exploited` shows that the grader is wrong about the new player's
 positions. It does not say why: the player may have found a weakness, or just
