@@ -1,0 +1,22 @@
+# Small check on a CPU. Its numbers are tests, not results.
+label: "TEST RUN, small Hanabi, not a result"
+out: runs/hanabi_s5_player_test
+game: hanabi
+game_settings:
+  num_colors: 2
+  num_ranks: 5
+  hand_size: 3
+  max_info_tokens: 4
+player_seeds: [0]
+player:
+  memory: gradelab.s5_memory:S5
+  hidden: 64
+  num_envs: 256
+  num_steps: 64
+  total_timesteps: 2.0e+6
+  updates_per_save: 20
+test:
+  steps: [5, 25]
+  batches: 2
+  positions: 128
+  replays: 16

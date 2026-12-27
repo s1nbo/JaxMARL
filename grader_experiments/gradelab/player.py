@@ -176,6 +176,23 @@ def train_player(game, cfg, seed, out_dir):
             optax.adam(cfg["lr"], eps=1e-5),
         ),
     )
+
+    def start(done):
+        # Games in progress are not saved; a resumed run starts new ones
+        gs = jax.vmap(game.reset)(
+            jax.random.split(jax.random.fold_in(k_env, done), cfg["num_envs"])
+        )
+        return gs, jnp.zeros((cfg["num_envs"], game.num_players))
+
+    return run_updates(update, ts, key, start, cfg, out_dir)
+
+
+def run_updates(update, ts, key, start, cfg, out_dir):
+    """Call `update` until enough steps are done, saving now and then.
+
+    `start(done)` returns what `update` carries besides `ts` and `key`, which stand
+    first and fourth in its carry: (ts, games, returns so far, key, ...).
+    """
     per_update = cfg["num_envs"] * cfg["num_steps"]
     total = max(1, int(cfg["total_timesteps"] // per_update))
     done, ckpt = 0, out_dir / "player.msgpack"
@@ -188,20 +205,17 @@ def train_player(game, cfg, seed, out_dir):
     def chunk(carry, n):
         return jax.lax.scan(update, carry, None, n)
 
-    # Games in progress are not saved; a resumed run starts new ones
-    gs = jax.vmap(game.reset)(
-        jax.random.split(jax.random.fold_in(k_env, done), cfg["num_envs"])
-    )
-    carry = (ts, gs, jnp.zeros((cfg["num_envs"], game.num_players)), key)
+    gs, returns, *more = start(done)
+    carry = (ts, gs, returns, key, *more)
     while done < total:
         n = min(cfg["updates_per_save"], total - done)
-        start = time.time()
+        begin = time.time()
         carry, (ended, n_games) = jax.block_until_ready(chunk(carry, n))
         done += n
         row = {
             "steps": done * per_update,
             "mean_return": float(ended[-10:, 0].sum() / max(n_games[-10:].sum(), 1)),
-            "steps_per_second": round(n * per_update / (time.time() - start)),
+            "steps_per_second": round(n * per_update / (time.time() - begin)),
         }
         print(row, flush=True)
         with open(out_dir / "player_log.jsonl", "a") as f:

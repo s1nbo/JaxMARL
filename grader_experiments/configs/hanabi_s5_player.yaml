@@ -1,0 +1,25 @@
+# One Hanabi player with S5 as memory, then the test whether its memory matters.
+# Not run yet. As many steps as the players without memory in hanabi_full.yaml, whose
+# mean return at the end was 23.2 for player 0.
+# Decided before the run. Go on with S5 players for the paper only if
+#   - this one plays about as well: mean return of at least 22, and
+#   - clearing its memory once costs at least 0.5 points (lost_erased), about what a
+#     weak grader is exploited by in Hanabi (0.6 to 0.8).
+# If it plays well and loses less, the past hardly matters for the true value, and
+# graders with memory have little to gain: stop.
+# Out of memory? Lower test.positions, then player.num_envs.
+label: ""
+out: runs/hanabi_s5_player
+game: hanabi
+player_seeds: [0]
+player:
+  memory: gradelab.s5_memory:S5
+  hidden: 256
+  total_timesteps: 1.0e+9
+  num_envs: 1024
+  num_steps: 128
+test:
+  steps: [10, 50]  # where the graders are asked too, see exploit_hanabi_full.yaml
+  batches: 16
+  positions: 256
+  replays: 32
