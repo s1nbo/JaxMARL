@@ -4,7 +4,8 @@ When is a grader of an unfinished game wrong? A no-memory player plays, position
 are saved mid-game and replayed many times to estimate the true expected outcome,
 and graders that may read different amounts of information are compared with it.
 
-Nothing in `jaxmarl/` or `baselines/` is changed.
+Nothing in `baselines/` is changed. `jaxmarl/networks/s5.py` is an unmodified copy
+from branch `s5-dev` at e2d7604; change it there, not here.
 
 ## Run
 
@@ -17,7 +18,8 @@ python -m gradelab.run configs/hanabi_full.yaml   # sized for a 12 GB GPU, not r
 ```
 
 A stopped run continues where it was. Output: `runs/<name>/report.json` and
-`error_by_turn.png`. Delete `runs/<name>` after changing a config.
+`error_by_turn.png`. Delete `runs/<name>` after changing a config. The one exception is
+adding a grader to `names`: only the new one is trained, on the same games as the others.
 
 ## Parts
 
@@ -92,6 +94,29 @@ graders:
   memory: {s5: "my_package.my_file:MyS5"}
   names: [score_fit, position, history_gru, history_s5, full]
 ```
+
+### On a Slurm cluster
+
+After `bash hpc/setup.sh`, `sbatch hpc/graders.sbatch configs/catan_s5.yaml` trains each
+player's graders in its own job, and `sbatch hpc/graders_report.sbatch configs/catan_s5.yaml`
+makes the report when all are done. Both take several configs.
+
+`gradelab/lr_check.py` tests whether the learning rate decides between the GRU and S5:
+`sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/lr_check.sbatch configs/hanabi_lr.yaml configs/catan_lr.yaml`,
+then `python -m gradelab.lr_check configs/catan_lr.yaml report`, which needs no GPU.
+
+### Sinan's S5
+
+`gradelab/s5_memory.py` puts `jaxmarl/networks/s5.py` into the slot. Use it as
+`gradelab.s5_memory:S5`; `configs/hanabi_s5_test.yaml` and `configs/catan_s5_test.yaml`
+do. It has two layers and a state as large as `hidden`, which gives the memory about
+1.3 times the parameters of the GRU at 256.
+
+`configs/catan_s5.yaml` and `configs/hanabi_s5.yaml` add S5 to the graders that were
+trained longest.
+
+On the recall task in `tests/test_s5_memory.py` S5 needs more training than the GRU
+to reach the same error, so compare them only after both have stopped improving.
 
 ## Catan
 

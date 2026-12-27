@@ -1,0 +1,30 @@
+# Small check of the Catan graders on a CPU. Its numbers are tests, not results.
+# First train the players: python -m gradelab.train_catan_players configs/catan_s5_test.yaml
+label: "TEST RUN with S5, Catan to 4 points, not a result"
+out: runs/catan_s5_test
+game: catan
+game_settings: {victory_points: 4, max_steps: 400}
+pass_mark: 0.5
+player:
+  HIDDEN_SIZE: 128
+  NUM_ENVS: 128
+  NUM_STEPS: 64
+  TOTAL_TIMESTEPS: 1.0e+6
+  EVAL_EVERY: 40
+  EVAL_GAMES: 64
+player_from: runs/catan_test_players/{seed}
+player_seeds: [0, 1]
+grader_seeds: [0]
+replays:
+  positions: 200
+  replays: 64
+  position_batch: 8
+  turn_bins: 4
+graders:
+  names: [score_fit, position, history_gru, history_s5, full]
+  memory: {s5: "gradelab.s5_memory:S5"}
+  hidden: 64
+  rounds: 80
+  games_per_round: 128
+  epochs: 2
+  batch_games: 16
