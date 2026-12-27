@@ -36,7 +36,8 @@ adding a grader to `names`: only the new one is trained, on the same games as th
 ## Graders
 
 `score` (the current score itself), `score_fit` (learned from score and turn),
-`position` (what the player sees now), `history_gru` (all it has seen so far),
+`position` (what the player sees now), `history_gru` and `history_transformer` (all it
+has seen so far),
 `full` (what it sees now plus all hands). All but `score` are trained on the same
 games, with the same encoder and head.
 
@@ -104,6 +105,28 @@ makes the report when all are done. Both take several configs.
 `gradelab/lr_check.py` tests whether the learning rate decides between the GRU and S5:
 `sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/lr_check.sbatch configs/hanabi_lr.yaml configs/catan_lr.yaml`,
 then `python -m gradelab.lr_check configs/catan_lr.yaml report`, which needs no GPU.
+
+### The transformer
+
+`history_transformer` is built in (`gradelab/models/transformer.py`): two layers with
+rotary positions and a causal mask, looking back over the whole game. It has as many
+parameters as S5 with two layers, 1.3 times the GRU's memory at 256 features. The state
+it passes on holds the last 1000 steps, so following many games step by step takes much
+memory; use a subclass with a smaller `window` there.
+
+`configs/catan_transformer.yaml` and `configs/hanabi_transformer.yaml` train it next to
+the graders of the S5 runs, at the learning rates the GRU and S5 were tried at. A rate
+goes behind the name (`position@0.0003`); all rates learn from the same games in one go.
+How the result will be read is written in the Catan config. On a cluster:
+
+```sh
+bash hpc/transformer_inputs.sh ../../jaxmarl_s5/grader_experiments/runs   # once
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/transformer.sbatch configs/hanabi_transformer.yaml configs/catan_transformer.yaml
+# when all jobs are done; needs no GPU. The folder adds the GRU and S5 at other rates.
+python -m gradelab.compare configs/catan_transformer.yaml report ../../jaxmarl_s5/grader_experiments/runs/catan_lr
+```
+
+`python -m gradelab.run CONFIG report` works too, and shows all graders at rate 0.001.
 
 ### Sinan's S5
 

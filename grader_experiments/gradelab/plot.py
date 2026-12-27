@@ -14,9 +14,10 @@ LOOK = {  # name: (label, colour, marker, line)
     "position": ("Position only", "#0072B2", "o", "-"),
     "history_gru": ("Whole game so far, GRU", "#C44E00", "^", "-"),
     "history_s5": ("Whole game so far, S5", "#8A4F7D", "v", "-"),
+    "history_transformer": ("Whole game so far, transformer", "#3B7D4F", "P", "-"),
     "full": ("All hands visible", "#222222", "D", "-."),
 }
-SPARE = [("#3B7D4F", "P"), ("#B8860B", "X")]
+SPARE = [("#B8860B", "X"), ("#5B5EA6", "*")]
 TITLES = {
     "hands": "Against the outcome\ngiven all hands",
     "view": "Against the outcome given\nwhat the player has seen",
@@ -27,6 +28,8 @@ TITLES = {
 def plot_report(result, path):
     rows = [r for r in result["summary"]]
     rows = [r for r in rows if r["bin"] != "all" and r["grader"] != "score"]
+    # graders at other learning rates are for choosing the rate, not for the figure
+    rows = [r for r in rows if "@" not in r["grader"]]
     found = {r["truth"] for r in rows}
     truths = ["hands", "view" if "view" in found else "hints"]
     names = list(dict.fromkeys(r["grader"] for r in rows))

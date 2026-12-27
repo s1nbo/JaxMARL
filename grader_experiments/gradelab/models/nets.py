@@ -10,6 +10,8 @@ from typing import Any
 import flax.linen as nn
 import jax.numpy as jnp
 
+from gradelab.models import memory
+
 
 class Grader(nn.Module):
     memory: Any = None  # a memory module class, or None for a grader without one
@@ -28,7 +30,7 @@ class Grader(nn.Module):
             resets = jnp.zeros((time, batch), bool)
             start = carry
             if carry is None:
-                start = self.memory.initialize_carry(batch, self.hidden)
+                start = memory.start_whole(self.memory, batch, self.hidden)
             after, y = self.memory()(start, (x.swapaxes(0, 1), resets))
             x = nn.LayerNorm()(y.swapaxes(0, 1))
         x = nn.relu(nn.Dense(self.hidden)(x))
