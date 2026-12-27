@@ -141,5 +141,36 @@ def summarise(rows):
     return out
 
 
+def summarise_gains(gains, rows):
+    """`paired_gain` per grader and truth: seeds averaged, then over players.
+
+    `share` is the gain as a part of the squared error of `position`, noise removed.
+    """
+    base, groups = {}, {}
+    for r in rows:
+        if r["grader"] == "position" and r["bin"] == "all":
+            base.setdefault(r["truth"], []).append(r["rmse"] ** 2)
+    for g in gains:
+        by_player = groups.setdefault((g["grader"], g["truth"]), {})
+        by_player.setdefault(g["player"], []).append(g["gain"])
+    out = []
+    for (grader, truth), by_player in groups.items():
+        v = np.array([np.mean(x) for x in by_player.values()])
+        n = len(v)
+        half = T975[min(n - 2, 8)] * v.std(ddof=1) / np.sqrt(n) if n > 1 else None
+        out.append(
+            dict(
+                grader=grader,
+                truth=truth,
+                gain=float(v.mean()),
+                ci95=None if half is None else float(half),
+                players_better=int((v > 0).sum()),
+                players=n,
+                share=float(v.mean() / np.mean(base[truth])),
+            )
+        )
+    return out
+
+
 def write_json(path, obj):
     Path(path).write_text(json.dumps(obj, indent=1) + "\n")

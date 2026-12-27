@@ -225,11 +225,24 @@ the memory in the middle of a game and playing on with the same luck:
 
 ```sh
 python -m gradelab.erase_memory configs/hanabi_s5_player_test.yaml   # small CPU check
-python -m gradelab.erase_memory configs/hanabi_s5_player.yaml        # GPU, not run yet
+python -m gradelab.erase_memory configs/hanabi_s5_player.yaml        # GPU, 2.4 h on a V100S
 ```
 
 The rule for going on with such players is in the second config and was fixed before
-the first run. On a cluster: `hpc/memory_player.sbatch`.
+the first run. On a cluster: `hpc/memory_player.sbatch`. The first player met it (its
+result is in the config too).
+
+The next step trains graders on the games of five such players. `gradelab.run` does this
+for any config whose `player` names a memory. The true values then come from replays in
+which every seat goes on with what it remembers. Where the player's hidden cards are
+redrawn (`view`), the others remember the game as they would have seen it with those
+cards (`look_back` in `gradelab/truth.py`). The report also prints the paired drop in
+squared error from `position` to each grader, on which the rule in the config rests:
+
+```sh
+python -m gradelab.run configs/hanabi_s5_players_test.yaml   # small CPU check
+sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # not run yet
+```
 
 ### Pilot with weaker players
 
