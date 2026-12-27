@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import jax
 import jax.numpy as jnp
@@ -7,6 +8,7 @@ import optax
 import pytest
 from flax import serialization
 from flax.training.train_state import TrainState
+from gradelab import train_catan_players
 from gradelab.catan_player import load_player
 from gradelab.games.catan import CatanGameAdapter
 from gradelab.train_catan_players import load_script, settings
@@ -48,3 +50,18 @@ def test_training_settings_follow_the_grader_config():
     assert (
         out["ENV_KWARGS"]["show_bank_counts"] and out["ENV_KWARGS"]["num_agents"] == 2
     )
+
+
+def test_one_player_can_be_trained_alone(tmp_path, monkeypatch):
+    trained = []
+    script = SimpleNamespace(train=lambda config: trained.append(config["SEED"]))
+    monkeypatch.setattr(train_catan_players, "load_script", lambda: script)
+    path = tmp_path / "c.yaml"
+    path.write_text(json.dumps({"player_from": "x/{seed}", "player_seeds": [0, 1]}))
+    train_catan_players.main(path, ["player=1"])
+    assert trained == [1]
+    train_catan_players.main(path)
+    assert trained == [1, 0, 1]
+    for wrong in (["player=2"], ["report"]):
+        with pytest.raises(ValueError, match="Unknown player"):
+            train_catan_players.main(path, wrong)

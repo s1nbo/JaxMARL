@@ -1,0 +1,26 @@
+# Pilot: a weaker player than in catan_full.yaml, and its graders. Not run yet.
+# The full players trained 1e9 steps and win about 52% against the rule-based
+# player. On the way there, after about 2.5e7 steps, the same players won about 22%.
+# The learning rate falls to 0 within these steps, so expect a somewhat better one.
+label: ""
+out: runs/catan_weak
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+pass_mark: 0.5
+player:
+  TOTAL_TIMESTEPS: 2.5e+7
+  EVAL_EVERY: 50
+player_from: runs/catan_weak_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  names: [score_fit, position]
+  hidden: 256
+  rounds: 2000
+  games_per_round: 256
+  epochs: 2
+  batch_games: 32

@@ -5,7 +5,8 @@
 Uses `train` from baselines/IPPO/ippo_ff_catan.py with that script's settings, so
 nothing about the training differs. The rules come from `game_settings`, the
 folders from `player_from`; `player` may override settings (names as in the
-script). hydra and wandb are not needed. A stopped run continues.
+script). hydra and wandb are not needed. A stopped run continues. Add for example
+`player=3` to train only that one, so that several jobs can share the work.
 """
 
 import importlib.util
@@ -63,13 +64,16 @@ def settings(cfg, seed):
     return out
 
 
-def main(config_path):
+def main(config_path, only=()):
     cfg = yaml.safe_load(Path(config_path).read_text())
+    picked = [int(a.removeprefix("player=")) for a in only if a.startswith("player=")]
+    if len(picked) != len(only) or set(picked) - set(cfg["player_seeds"]):
+        raise ValueError(f"Unknown player in {[*only]}")
     script = load_script()
-    for seed in cfg["player_seeds"]:
+    for seed in picked or cfg["player_seeds"]:
         print(f"player {seed}", flush=True)
         script.train(settings(cfg, seed))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

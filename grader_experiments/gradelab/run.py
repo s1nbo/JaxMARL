@@ -143,10 +143,18 @@ def main(config_path, only=()):
     g_cfg = {**graders.DEFAULTS, **cfg.get("graders", {})}
     r_cfg = {**REPLAY_DEFAULTS, **cfg.get("replays", {})}
 
+    # with player=N, several jobs can work on one run; make the report when all are done
+    picked = [int(a.removeprefix("player=")) for a in only if a.startswith("player=")]
+    only = [a for a in only if not a.startswith("player=")]
+    if set(picked) - set(cfg["player_seeds"]):
+        raise ValueError(f"Unknown player in {picked}")
+    if picked and (not only or "report" in only):
+        raise ValueError("player=... needs a stage, and does not work with report")
+
     def wanted(stage):
         return not only or stage in only
 
-    for p in cfg["player_seeds"]:
+    for p in picked or cfg["player_seeds"]:
         d = root / f"player_{p}"
         d.mkdir(exist_ok=True)
         if wanted("player") and "player_from" not in cfg:
@@ -159,11 +167,23 @@ def main(config_path, only=()):
             make_positions(game, policy, r_cfg, 1_000_000 + p, d / "positions.pkl")
         for s in cfg["grader_seeds"]:
             out = d / f"graders_{s}.pkl"
-            if wanted("graders") and not out.exists():
-                trained = graders.train_graders(
-                    g_cfg, game_maker(game, policy), game.obs_dim, 1000 * p + s
+            if not wanted("graders"):
+                continue
+            # a grader added to the config later joins the ones already trained
+            trained = pickle.loads(out.read_bytes()) if out.exists() else {}
+            missing = [n for n in g_cfg["names"] if n not in trained]
+            if missing:
+                trained |= jax.device_get(
+                    graders.train_graders(
+                        {**g_cfg, "names": missing},
+                        game_maker(game, policy),
+                        game.obs_dim,
+                        1000 * p + s,
+                    )
                 )
-                out.write_bytes(pickle.dumps(jax.device_get(trained)))
+                tmp = out.with_suffix(".tmp")
+                tmp.write_bytes(pickle.dumps(trained))
+                tmp.replace(out)
     if wanted("report"):
         report(cfg, game, root, g_cfg, r_cfg)
 

@@ -165,3 +165,18 @@ on the new player's games would tell the two apart and is not written yet.
 |---|---|
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
+
+### Pilot with weaker players
+
+With the full Catan players, training on the true value itself shows no clear gain,
+so nobody can tell whether the training is too weak or the player has little left to
+learn. The pilot repeats it with players trained for 2.5% (`weak`) and 10%
+(`middle`) as many steps. The rule for success is written in
+`configs/exploit_catan_weak.yaml` and was fixed before the first run.
+
+```sh
+VENV=venv-pilot bash hpc/setup.sh   # once; training players also needs distrax
+sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch weak
+sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch middle
+bash hpc/pilot_report.sh weak middle   # when all ten jobs are done
+```
