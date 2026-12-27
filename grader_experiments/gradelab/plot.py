@@ -13,9 +13,10 @@ LOOK = {  # name: (label, colour, marker, line)
     "score_fit": ("Score and turn, learned", "#767676", "s", "--"),
     "position": ("Position only", "#0072B2", "o", "-"),
     "history_gru": ("Whole game so far, GRU", "#C44E00", "^", "-"),
+    "history_s5": ("Whole game so far, S5", "#8A4F7D", "v", "-"),
     "full": ("All hands visible", "#222222", "D", "-."),
 }
-SPARE = [("#8A4F7D", "v"), ("#3B7D4F", "P")]
+SPARE = [("#3B7D4F", "P"), ("#B8860B", "X")]
 TITLES = {
     "hands": "Against the outcome\ngiven all hands",
     "view": "Against the outcome given\nwhat the player has seen",
