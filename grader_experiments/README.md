@@ -101,6 +101,10 @@ After `bash hpc/setup.sh`, `sbatch hpc/graders.sbatch configs/catan_s5.yaml` tra
 player's graders in its own job, and `sbatch hpc/graders_report.sbatch configs/catan_s5.yaml`
 makes the report when all are done. Both take several configs.
 
+`gradelab/lr_check.py` tests whether the learning rate decides between the GRU and S5:
+`sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/lr_check.sbatch configs/hanabi_lr.yaml configs/catan_lr.yaml`,
+then `python -m gradelab.lr_check configs/catan_lr.yaml report`, which needs no GPU.
+
 ### Sinan's S5
 
 `gradelab/s5_memory.py` puts `jaxmarl/networks/s5.py` into the slot. Use it as

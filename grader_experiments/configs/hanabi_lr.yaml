@@ -1,0 +1,8 @@
+# The GRU and S5 graders of hanabi_s5.yaml at a lower and a higher learning rate than
+# its 0.001. Needs that run's graders and positions. See gradelab/lr_check.py.
+graders_from: configs/hanabi_s5.yaml
+out: runs/hanabi_lr
+names: [history_gru, history_s5]
+lrs: [0.0003, 0.003]
+grader_seeds: [0]
+new_games: 8192
