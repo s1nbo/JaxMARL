@@ -193,9 +193,9 @@ on the new player's games would tell the two apart and is not written yet.
 
 ### Pilot with weaker players
 
-With the full Catan players, training on the true value itself shows no clear gain,
-so nobody can tell whether the training is too weak or the player has little left to
-learn. The pilot repeats it with players trained for 2.5% (`weak`) and 10%
+After 400 updates, training the full Catan players on the true value itself showed no
+clear gain, so it was open whether the training is too weak or the player has little
+left to learn. (After 1,600 updates it did: see below. The pilot is now optional.) The pilot repeats it with players trained for 2.5% (`weak`) and 10%
 (`middle`) as many steps. The rule for success is written in
 `configs/exploit_catan_weak.yaml` and was fixed before the first run.
 
@@ -205,3 +205,7 @@ sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch weak
 sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch middle
 bash hpc/pilot_report.sh weak middle   # when all ten jobs are done
 ```
+
+`configs/exploit_catan_repeat.yaml` repeats `exploit_catan_longer.yaml`, in which the
+control did improve the full players, with two new grader and training seeds. It takes
+its graders from `runs/catan_s5` and is started with `hpc/exploit.sbatch`.
