@@ -1,0 +1,9 @@
+# Small check on a CPU. Its numbers are tests, not results.
+# Needs a finished `python -m gradelab.run_exploit configs/exploit_hanabi_test.yaml`.
+label: "TEST RUN, small Hanabi, not a result"
+out: runs/move_effects_test
+exploit_from: configs/exploit_hanabi_test.yaml
+rewards: [score, position, history_gru, truth]
+batches: 8
+decisions: 512
+games: 128

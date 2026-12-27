@@ -1,0 +1,18 @@
+# Follows the changed moves of the Catan players trained by exploit_catan_longer.yaml.
+# No training. Not run yet.
+# Question: do most of the exploited points come from moves the base player almost
+# never makes (below 0.1%)? In Hanabi they did; for Catan a small CPU check left it open.
+# Decided before the run, for players paid by `position`, at their own positions:
+#   yes if "never" carries more than half of the exploited amount and its own
+#   exploited amount has an interval above 0. Otherwise the paper says it for Hanabi only.
+# First check that the sums agree with the training's own report (printed at the end).
+# Out of memory? Lower decisions and games together and raise batches.
+label: ""
+out: runs/move_effects_catan
+exploit_from: configs/exploit_catan_longer.yaml
+rewards: [position, history_gru, full, truth]
+positions: [own, base]
+batches: 60
+decisions: 2048
+replays: 2
+games: 512

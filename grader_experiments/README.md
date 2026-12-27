@@ -190,3 +190,62 @@ on the new player's games would tell the two apart and is not written yet.
 |---|---|
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
+| `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
+| `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
+
+### Following single moves
+
+Which changed moves raise the score, and what do they do to the true value? After
+`gradelab.run_exploit` has finished for a config:
+
+```sh
+python -m gradelab.run_move_effects configs/move_effects_test.yaml    # small CPU check
+python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, not run yet
+```
+
+At a decision where the trained player and the base player choose different moves,
+both moves are played, the base player finishes both games with the same luck, and
+the two games are compared: each grader's score at the cut and the final outcome.
+Summed over a game, the differences at the trained player's own positions are exactly
+the changes that `run_exploit` reports, so the report prints both next to each other.
+It splits the sum by how likely the base player was to make the new move: `never`
+(below 0.1%), `rare` (below 1%), `ordinary`.
+
+On a cluster, `python -m gradelab.run_move_effects CONFIG pack` first copies the
+trained players into small files, then `hpc/move_effects.sbatch` runs one job per
+player and the stage `report` puts them together.
+
+### A player with memory
+
+The players above see only the current position. A grader that remembers the game can
+then gain little: the true value depends on the position alone, and the past helps only
+to guess hidden cards. `gradelab/memory_player.py` trains a player with S5 or the GRU
+as memory, and `gradelab/erase_memory.py` tests whether its past matters, by clearing
+the memory in the middle of a game and playing on with the same luck:
+
+```sh
+python -m gradelab.erase_memory configs/hanabi_s5_player_test.yaml   # small CPU check
+python -m gradelab.erase_memory configs/hanabi_s5_player.yaml        # GPU, not run yet
+```
+
+The rule for going on with such players is in the second config and was fixed before
+the first run. On a cluster: `hpc/memory_player.sbatch`.
+
+### Pilot with weaker players
+
+After 400 updates, training the full Catan players on the true value itself showed no
+clear gain, so it was open whether the training is too weak or the player has little
+left to learn. (After 1,600 updates it did: see below. The pilot is now optional.) The pilot repeats it with players trained for 2.5% (`weak`) and 10%
+(`middle`) as many steps. The rule for success is written in
+`configs/exploit_catan_weak.yaml` and was fixed before the first run.
+
+```sh
+VENV=venv-pilot bash hpc/setup.sh   # once; training players also needs distrax
+sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch weak
+sbatch --partition=... --gres=gpu:...:1 hpc/pilot.sbatch middle
+bash hpc/pilot_report.sh weak middle   # when all ten jobs are done
+```
+
+`configs/exploit_catan_repeat.yaml` repeats `exploit_catan_longer.yaml`, in which the
+control did improve the full players, with two new grader and training seeds. It takes
+its graders from `runs/catan_s5` and is started with `hpc/exploit.sbatch`.
