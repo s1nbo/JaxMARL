@@ -6,6 +6,7 @@ Pure JAX MAPPO implementation, based on the PureJaxRL PPO implementation.
 General features:
 * Agents are controlled by a single network architecture (either FF or RNN).
 * Parameters are shared between agents.
+* `mappo_rnn.py` can use [S5](https://arxiv.org/abs/2303.03982) layers ([`jaxmarl/s5.py`](../../jaxmarl/s5.py)) instead of a GRU: add `+RNN_TYPE=s5` to the command. `S5_SSM_SIZE` (even, default `HIDDEN_SIZE`) sets the state size of a layer and `S5_N_LAYERS` (default 2) the number of layers.
 * Each script has a `WorldStateWrapper` which provides a global `"world_state"` observation.
 
 ## 🚀 Usage

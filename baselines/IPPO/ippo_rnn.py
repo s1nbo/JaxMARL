@@ -22,6 +22,7 @@ from omegaconf import OmegaConf
 
 import jaxmarl
 import wandb
+from jaxmarl.s5 import StackedS5
 from jaxmarl.wrappers.baselines import LogWrapper
 
 
@@ -53,6 +54,14 @@ class ScannedRNN(nn.Module):
         return cell.initialize_carry(jax.random.PRNGKey(0), (batch_size, hidden_size))
 
 
+def initialize_memory(config, batch_size):
+    if config["RNN_TYPE"] == "s5":
+        return StackedS5.initialize_carry(
+            batch_size, config["S5_SSM_SIZE"], config["S5_N_LAYERS"]
+        )
+    return ScannedRNN.initialize_carry(batch_size, config["GRU_HIDDEN_DIM"])
+
+
 class ActorCriticRNN(nn.Module):
     action_dim: Sequence[int]
     config: Dict
@@ -60,34 +69,41 @@ class ActorCriticRNN(nn.Module):
     @nn.compact
     def __call__(self, hidden, x):
         obs, dones = x
-        embedding = nn.Dense(
-            self.config["FC_DIM_SIZE"],
-            kernel_init=orthogonal(np.sqrt(2)),
-            bias_init=constant(0.0),
-        )(obs)
-        embedding = nn.relu(embedding)
+        activation = getattr(nn, self.config["NETWORK_ACTIVATION"])
+        embedding = obs
+        for size in self.config["ENCODER_SIZES"]:
+            embedding = nn.Dense(
+                size,
+                kernel_init=orthogonal(np.sqrt(2)),
+                bias_init=constant(0.0),
+            )(embedding)
+            embedding = activation(embedding)
 
         rnn_in = (embedding, dones)
-        hidden, embedding = ScannedRNN()(hidden, rnn_in)
+        if self.config["RNN_TYPE"] == "s5":
+            memory = StackedS5(self.config["S5_SSM_SIZE"], self.config["S5_N_LAYERS"])
+        else:
+            memory = ScannedRNN()
+        hidden, embedding = memory(hidden, rnn_in)
 
-        actor_mean = nn.Dense(
-            self.config["GRU_HIDDEN_DIM"],
-            kernel_init=orthogonal(2),
-            bias_init=constant(0.0),
-        )(embedding)
-        actor_mean = nn.relu(actor_mean)
+        actor_mean = embedding
+        for size in self.config["HEAD_SIZES"]:
+            actor_mean = nn.Dense(
+                size, kernel_init=orthogonal(2), bias_init=constant(0.0)
+            )(actor_mean)
+            actor_mean = activation(actor_mean)
         actor_mean = nn.Dense(
             self.action_dim, kernel_init=orthogonal(0.01), bias_init=constant(0.0)
         )(actor_mean)
 
         pi = distrax.Categorical(logits=actor_mean)
 
-        critic = nn.Dense(
-            self.config["FC_DIM_SIZE"],
-            kernel_init=orthogonal(2),
-            bias_init=constant(0.0),
-        )(embedding)
-        critic = nn.relu(critic)
+        critic = embedding
+        for size in self.config["HEAD_SIZES"]:
+            critic = nn.Dense(size, kernel_init=orthogonal(2), bias_init=constant(0.0))(
+                critic
+            )
+            critic = activation(critic)
         critic = nn.Dense(1, kernel_init=orthogonal(1.0), bias_init=constant(0.0))(
             critic
         )
@@ -132,8 +148,16 @@ def make_train(config):
         if config["SCALE_CLIP_EPS"]
         else config["CLIP_EPS"]
     )
-    config["FC_DIM_SIZE"] = config["HIDDEN_SIZE"]
     config["GRU_HIDDEN_DIM"] = config["HIDDEN_SIZE"]
+    # Layer sizes before the memory, and of the actor and critic heads after it.
+    config["ENCODER_SIZES"] = config.get("ENCODER_SIZES", [config["HIDDEN_SIZE"]])
+    config["HEAD_SIZES"] = config.get("HEAD_SIZES", [config["HIDDEN_SIZE"]])
+    config["NETWORK_ACTIVATION"] = config.get("NETWORK_ACTIVATION", "relu")
+    config["RNN_TYPE"] = config.get("RNN_TYPE", "gru")
+    if config["RNN_TYPE"] not in ("gru", "s5"):
+        raise ValueError(f"RNN_TYPE must be 'gru' or 's5', got {config['RNN_TYPE']}")
+    config["S5_SSM_SIZE"] = config.get("S5_SSM_SIZE", config["HIDDEN_SIZE"])
+    config["S5_N_LAYERS"] = config.get("S5_N_LAYERS", 2)
 
     env = LogWrapper(env)
     test_env = LogWrapper(env)
@@ -157,9 +181,7 @@ def make_train(config):
             ),
             jnp.zeros((1, config["NUM_ENVS"])),
         )
-        init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ENVS"], config["GRU_HIDDEN_DIM"]
-        )
+        init_hstate = initialize_memory(config, config["NUM_ENVS"])
         network_params = network.init(_rng, init_hstate, init_x)
         if config["ANNEAL_LR"]:
             tx = optax.chain(
@@ -181,9 +203,7 @@ def make_train(config):
         rng, _rng = jax.random.split(rng)
         reset_rng = jax.random.split(_rng, config["NUM_ENVS"])
         obsv, env_state = jax.vmap(env.reset, in_axes=(0,))(reset_rng)
-        init_hstate = ScannedRNN.initialize_carry(
-            config["NUM_ACTORS"], config["GRU_HIDDEN_DIM"]
-        )
+        init_hstate = initialize_memory(config, config["NUM_ACTORS"])
 
         # TRAIN LOOP
         def _update_step(update_runner_state, unused):
@@ -297,7 +317,7 @@ def make_train(config):
                         # RERUN NETWORK
                         _, pi, value = network.apply(
                             params,
-                            init_hstate.squeeze(),
+                            init_hstate.squeeze(0),
                             (traj_batch.obs, traj_batch.done),
                         )
                         log_prob = pi.log_prob(traj_batch.action)
@@ -544,9 +564,7 @@ def make_train(config):
             reset_rng = jax.random.split(_rng, config["NUM_TEST_ENVS"])
             init_obsv, env_state = jax.vmap(test_env.reset, in_axes=(0,))(reset_rng)
             init_dones = jnp.zeros((config["NUM_TEST_ACTORS"]), dtype=bool)
-            ac_hstate = ScannedRNN.initialize_carry(
-                config["NUM_TEST_ACTORS"], config["HIDDEN_SIZE"]
-            )
+            ac_hstate = initialize_memory(config, config["NUM_TEST_ACTORS"])
             rng, _rng = jax.random.split(rng)
 
             step_state = (

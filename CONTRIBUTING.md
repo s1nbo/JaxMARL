@@ -36,4 +36,4 @@ All contributions will fall under the project's original license.
 
 Some improvements we would like to see implemented:
 - [x] improved RNN implementations. In the current implementation, the hidden size is dependent on "NUM_STEPS", it should be made independent. 
-- [ ] S5 RNN architecture.
+- [x] S5 RNN architecture.
