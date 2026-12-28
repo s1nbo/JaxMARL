@@ -27,7 +27,7 @@ adding a grader to `names`: only the new one is trained, on the same games as th
 |---|---|
 | `gradelab/game.py` | The functions a game must offer. Everything else uses only these. |
 | `gradelab/check_game.py` | Checks that a game keeps to them. |
-| `gradelab/games/hanabi.py` | JaxMARL's Hanabi behind that interface. |
+| `gradelab/games/` | JaxMARL's Hanabi and Overcooked, and Catan, behind that interface. |
 | `gradelab/player.py` | The no-memory player, after `baselines/IPPO/ippo_ff_hanabi.py`. |
 | `gradelab/truth.py` | Replays and the true expected outcomes. |
 | `gradelab/graders.py`, `gradelab/models/` | The graders. They know no game. |
@@ -159,6 +159,38 @@ what the player saw counts equally, so what the opponent's moves say about their
 development cards is left out). Use `hands` to compare graders that see only what
 the player sees: the hidden cards add the same amount to the squared error of each,
 so differences between them stay correct.
+
+## Overcooked
+
+`gradelab/games/overcooked.py` puts JaxMARL's Overcooked behind the same interface.
+Graders predict how many soups both cooks deliver in the whole game. JaxMARL's extra
+rewards for steps on the way (an onion in the pot, a plate) help to train the players and
+fade out; no score, outcome or replay contains them.
+
+- Both cooks move at once. Here seat 0 chooses, then seat 1, then both moves happen, so
+  one kitchen step is two game steps. A cook is not told what the other has just chosen.
+- The clock and the soups so far are added to JaxMARL's view. Without them no grader
+  could know how much is done and how much time is left.
+- Nothing else is hidden, so there is no `full` grader and `hands` is the true outcome
+  to use. `hints` redraws the other cook's unseen choice with equal chances, which is
+  not how it was made.
+- The kitchen itself has no luck. All spread comes from the players' own random moves,
+  and well-trained cooks deliver the same number of soups nearly every time. So
+  `stop_at_return` ends their training at about half strength.
+
+```sh
+python -m gradelab.run configs/overcooked_test.yaml                   # small CPU check
+python -m gradelab.run_exploit configs/exploit_overcooked_test.yaml   # after it
+```
+
+`configs/overcooked_full.yaml` and `configs/exploit_overcooked.yaml` are the experiment;
+how its result will be read is written in the second. On a cluster, one job per player
+does everything:
+
+```sh
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_full.yaml configs/exploit_overcooked.yaml
+bash hpc/chain_report.sh configs/overcooked_full.yaml configs/exploit_overcooked.yaml   # when all are done
+```
 
 ## Training players against the graders
 

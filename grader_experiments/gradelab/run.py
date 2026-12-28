@@ -40,6 +40,10 @@ def make_game(cfg):
         from gradelab.games.catan import CatanGameAdapter
 
         return CatanGameAdapter(**cfg.get("game_settings", {}))
+    if cfg["game"] == "overcooked":
+        from gradelab.games.overcooked import OvercookedGameAdapter
+
+        return OvercookedGameAdapter(**cfg.get("game_settings", {}))
     raise ValueError(f"Unknown game {cfg['game']}")
 
 
