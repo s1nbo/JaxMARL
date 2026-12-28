@@ -34,15 +34,23 @@ def test_a_grader_can_read_a_game_one_position_at_a_time():
             np.testing.assert_allclose(y[:, 0], whole[:, t], atol=1e-5)
 
 
+def kitchen_in_full_swing():
+    """Cooks may start with a soup in hand, or else untrained ones never deliver."""
+    game = OvercookedGameAdapter("cramped_room", max_steps=30)
+    game.env.random_reset = True
+    return game
+
+
 @pytest.mark.parametrize(
-    "game,cut",
+    "game,cut,batches",
     [
-        (HanabiGameAdapter(**SMALL), (2, 8)),
-        (CatanGameAdapter(victory_points=3, max_steps=60), (20, 40)),
-        (OvercookedGameAdapter("coord_ring", max_steps=30), (15, 40)),
+        (HanabiGameAdapter(**SMALL), (2, 8), 8),
+        (CatanGameAdapter(victory_points=3, max_steps=60), (20, 40), 8),
+        # single moves matter less here, so it takes more of them
+        (kitchen_in_full_swing(), (15, 40), 40),
     ],
 )
-def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut):
+def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut, batches):
     """The two numbers come from different code: single moves and whole games."""
     apply, base = make(game, 32)
     actor = tree_noise(base, 0.05)
@@ -51,7 +59,7 @@ def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut):
     taste["bias"] += 3.0 * jax.random.normal(jax.random.PRNGKey(3), (game.num_actions,))
     params = fresh_graders(game)
     batch = move_effects.make_batch(game, apply, base, params, G_CFG, cut, CFG)
-    parts = [batch(actor, jax.random.PRNGKey(i), True) for i in range(8)]
+    parts = [batch(actor, jax.random.PRNGKey(i), True) for i in range(batches)]
     got = run_move_effects.totals(parts, 1.0)["all"]
 
     x_cfg = {**exploit.DEFAULTS, "cut": cut, "eval_games": 6144, "eval_batch": 512}
