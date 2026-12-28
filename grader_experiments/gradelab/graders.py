@@ -9,6 +9,9 @@ position       what the player sees now
 history_X      everything the player has seen so far, read by memory module X
                (history_gru is built in, see models/memory.py to add others)
 full           what the player sees now plus all hands
+
+A name may carry a label, as in position+small, so that several graders that read the
+same can stand side by side. `sizes` in the settings gives a named grader its own width.
 """
 
 from typing import NamedTuple
@@ -29,6 +32,7 @@ DEFAULTS = dict(
     batch_games=64,
     names=("score_fit", "position", "history_gru", "full"),
     memory={},
+    sizes={},
 )
 
 
@@ -41,7 +45,12 @@ class Games(NamedTuple):
     outcome: jax.Array  # (games,), divided by the outcome scale
 
 
+def kind(name):
+    return name.partition("+")[0]
+
+
 def inputs(name, games, obs_dim):
+    name = kind(name)
     if name == "score_fit":
         time = jnp.arange(games.score.shape[1]) / games.score.shape[1]
         return jnp.stack([games.score, jnp.broadcast_to(time, games.score.shape)], -1)
@@ -50,13 +59,14 @@ def inputs(name, games, obs_dim):
 
 
 def make_net(name, cfg):
-    core = None
+    core, hidden = None, cfg.get("sizes", {}).get(name, cfg["hidden"])
+    name = kind(name)
     if name.startswith("history_"):
         paths = {**memory.BUILT_IN, **cfg["memory"]}
         core = memory.load(paths[name.removeprefix("history_")])
     elif name not in ("score_fit", "position", "full"):
         raise ValueError(f"Unknown grader {name}")
-    return Grader(core, cfg["hidden"])
+    return Grader(core, hidden)
 
 
 def predict(name, params, cfg, games, obs_dim):

@@ -191,6 +191,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
+| `gradelab/run_forecast.py`, `gradelab/recipes.py`, `gradelab/checks.py` | Foresee which grader is exploited; the graders; the checks |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
@@ -226,6 +227,27 @@ python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
     --seen runs/move_effects_catan/report.json
 python -m gradelab.move_rules runs/move_effects_hanabi/report.json
 ```
+
+### Foreseeing which grader is exploited
+
+`gradelab.run_forecast` trains several new graders per player (`gradelab/recipes.py`),
+applies checks that need no training against them (`gradelab/checks.py`), and only then
+trains players on their scores. The rules that decide are at the top of
+`configs/forecast_catan.yaml` and were fixed before the first run.
+
+```sh
+python -m gradelab.run_forecast configs/forecast_test.yaml   # small CPU check, all stages
+```
+
+On a cluster, with one job per player:
+
+1. `sbatch -p ... --gres=gpu:...:1 hpc/forecast.sbatch configs/forecast_catan.yaml graders checks`
+2. Copy the five `runs/forecast_catan/player_*/graders_0/checks.json` here, run the stage
+   `forecast`, and commit `runs/forecast_catan/forecast.json` as `forecasts/forecast_catan.json`.
+3. On the cluster, pull and copy that file to `runs/forecast_catan/forecast.json`. Then submit
+   the first line again with `train measure`. Training refuses to start without the file.
+4. `python -m gradelab.run_forecast configs/forecast_catan.yaml report`. It refuses a
+   forecast that differs from the one the players were trained under.
 
 ### A player with memory
 

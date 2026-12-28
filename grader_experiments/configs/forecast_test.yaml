@@ -1,0 +1,38 @@
+# Small check on a CPU with the real Catan players. Its numbers are tests, not results.
+# Needs runs/catan_players and runs/catan_s5.
+label: "TEST RUN, not a result"
+out: runs/forecast_test
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1]
+grader_seeds: [0]
+reference: {file: "runs/catan_s5/player_{player}/graders_0.pkl", name: position}
+graders:
+  hidden: 256
+  games_per_round: 32
+  batch_games: 16
+  epochs: 1
+  sizes: {position+small: 16}
+recipes:
+  position+own: {moves: own, rounds: 6}
+  position+rare: {moves: rare, rounds: 6}
+  position+rare-short: {moves: rare, rounds: 2}
+  position+few: {moves: own, rounds: 6, reuse: 2}
+  position+small: {moves: random, rounds: 6}
+known:
+  - {label: long, file: "runs/catan_s5/player_{player}/graders_{seed}.pkl", seeds: [0], names: [position, history_gru]}
+checks: {batches: 2, decisions: 64, replays: 2, games: 64, looks: 20, chunk: 256}
+exploit:
+  cut: [40, 160]
+  updates: 2
+  games: 32
+  minibatches: 4
+  critic_warmup: 0
+  epochs: 1
+  eval_every: 1
+  eval_games: 64
+  eval_batch: 64
+  eval_replays: 2
+measure: {eval_games: 128, eval_batch: 64, eval_replays: 2}
+contrasts: [[position+rare, position+own]]

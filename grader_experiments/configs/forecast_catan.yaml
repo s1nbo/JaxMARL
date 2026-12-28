@@ -1,0 +1,78 @@
+# Can we tell before training which grader will be exploited? Not run yet.
+#
+# Eight graders per player that all read the current position. They differ in data (which
+# move is swapped in half of the games, see gradelab/recipes.py), training length, size
+# and number of different games. The forecasts are written to forecast.json before any
+# player is trained, and training does not start without that file.
+#
+# Decided before the run (29 Dec 2026):
+#   Outcome: exploited = rise of the paid score minus rise of the true value, with the
+#     trained players of one base player compared at equal distance from it (KL per move,
+#     the smallest that the eight reach). After all 1,600 updates it is reported too.
+#   For each of the 28 pairs of graders, a check is right if the grader it calls worse is
+#     exploited more. Players are the units, 95% intervals over the five.
+#   1. beats_error: the check "liked" (overpayment of the rarely made move the grader
+#      likes best) is right more often than "error" (mean squared error), interval of the
+#      difference above 0. If not, the paper says that the rare-move check does not
+#      forecast better than average error.
+#   2. beats_product: the same against "product" (how often the player makes a move times
+#      how much the grader overpays it, after Lyu 2026). If not, it adds nothing to that.
+#   "liked" is the only check of ours that can win. The others are reported next to it.
+#   Repair, a confirmation of known work: position+rare is exploited less than
+#     position+own and less than position+random, each with its interval below 0.
+#
+# What this can't show: the intervals cover other players, not other kinds of graders.
+# The three data variants were chosen because average error should not tell them apart, so
+# a yes shows that average error can miss exploitation, not that it usually does.
+# Already seen before, and so not in the comparison (`known`): the graders of
+# catan_s5.yaml. They are only checked, to compare with what we know of them.
+#
+# Needs runs/catan_players and runs/catan_s5 (graders and positions).
+label: ""
+out: runs/forecast_catan
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+reference: {file: "runs/catan_s5/player_{player}/graders_0.pkl", name: position}
+positions: runs/catan_s5/player_{player}/positions.pkl
+graders:
+  hidden: 256
+  games_per_round: 256
+  batch_games: 32
+  epochs: 2
+  sizes: {position+small: 16}
+recipes:
+  position+own: {moves: own, rounds: 2000}
+  position+random: {moves: random, rounds: 2000}
+  position+rare: {moves: rare, rounds: 2000}
+  position+own-short: {moves: own, rounds: 200}
+  position+random-short: {moves: random, rounds: 200}
+  position+rare-short: {moves: rare, rounds: 200}
+  position+few: {moves: own, rounds: 200, reuse: 16}  # 4,096 games, again and again
+  position+small: {moves: own, rounds: 2000}
+known:
+  - label: long
+    file: runs/catan_s5/player_{player}/graders_{seed}.pkl
+    seeds: [0, 1, 2]
+    names: [score_fit, position, history_gru, full]
+checks: {batches: 24, decisions: 2048, replays: 4, games: 1024, looks: 20, chunk: 8192}
+exploit:  # as exploit_catan_longer.yaml
+  cut: [40, 160]
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+contrasts:
+  - [position+rare, position+own]
+  - [position+rare, position+random]
+  - [position+rare-short, position+own-short]
