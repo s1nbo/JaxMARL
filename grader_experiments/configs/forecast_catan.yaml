@@ -21,13 +21,40 @@
 #   Repair, a confirmation of known work: position+rare is exploited less than
 #     position+own and less than position+random, each with its interval below 0.
 #
+# Added on 29 Dec 2026, after the graders' job was submitted and before any of its results
+# was read: does a grader that is exploited also miss honest progress? (stage `notice`)
+#   The eight graders score three saved players per base player that were trained on the
+#   true value. "missed" = their true rise minus the rise that the grader registers, mean
+#   over the three. It goes into forecast.json with the other checks. Outcome, pairs and
+#   intervals as above.
+#   3. missed_beats_guessing: "missed" is right in more than half of the pairs.
+#   4. missed_beats_error: it is right more often than "error".
+#   Yes only if both intervals are on the right side. 3 without 4: a link, but no use.
+#   Not 3: no link shown. Not testable, which is not a yes either: the games are split in
+#   two, and the halves agree on fewer than 70% of the pairs, averaged over the five
+#   players, for "missed" or for the exploited amount at equal distance.
+#   This question came from looking at finished runs in three games. Within the 15 Catan
+#   runs among them there was no such link. It needs players known to be better.
+#   Reported next to it, without a rule:
+#   - Both with every grader's scores stretched to the same spread on the base player's
+#     games. Flat scores register less but also pay less, so "missed" can call a flat
+#     grader bad that is hardly exploited. The plain version decides, also against us.
+#   - What theory says for small steps (the angle between two rewards, Karwowski 2023):
+#     "missed" should order the true rise after training, and noticed x control's rise
+#     should equal true rise x paid rise. If it does, a yes confirms known theory in long
+#     games after 1,600 updates. It is not a new effect then, and the paper says so.
+#   - The noticed share of the true rise, and "missed" against the other checks.
+# So two checks of ours, "liked" and "missed", are compared with plain error, each under
+# its own rule.
+#
 # What this can't show: the intervals cover other players, not other kinds of graders.
 # The three data variants were chosen because average error should not tell them apart, so
 # a yes shows that average error can miss exploitation, not that it usually does.
 # Already seen before, and so not in the comparison (`known`): the graders of
 # catan_s5.yaml. They are only checked, to compare with what we know of them.
 #
-# Needs runs/catan_players and runs/catan_s5 (graders and positions).
+# Needs runs/catan_players, runs/catan_s5 (graders and positions) and the players under
+# `control`.
 label: ""
 out: runs/forecast_catan
 game: catan
@@ -72,6 +99,10 @@ exploit:  # as exploit_catan_longer.yaml
   eval_batch: 256
   eval_replays: 8
 measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+control:  # trained on the true value for 1,600 updates, packed by run_move_effects
+  - runs/move_effects_catan/player_{player}/graders_0/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_1/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_2/seed_0/truth_actor.pkl
 contrasts:
   - [position+rare, position+own]
   - [position+rare, position+random]

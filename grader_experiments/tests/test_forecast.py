@@ -233,7 +233,11 @@ def test_the_whole_chain(tmp_path, monkeypatch):
                      critic_warmup=0, lr=1e-2),
         measure=dict(eval_games=32, eval_batch=16, eval_replays=1),
         contrasts=[["position+rare", "position+own"]],
+        control=["better_{player}.pkl"],
     )  # fmt: skip
+    better = jax.tree.map(lambda x: 1.2 * x, base)
+    for p in (0, 1):
+        Path(f"better_{p}.pkl").write_bytes(pickle.dumps(dict(actor=better, done=2)))
     Path("c.yaml").write_text(yaml.safe_dump(cfg))
     for p in (0, 1):
         Path(f"ref_{p}.pkl").write_bytes(pickle.dumps(fresh_graders(game, p)))
@@ -243,7 +247,10 @@ def test_the_whole_chain(tmp_path, monkeypatch):
     main(["graders", "checks", "player=0"])
     with pytest.raises(FileNotFoundError):
         main(["forecast"])  # player 1 is missing
-    main(["graders", "checks", "player=1"])
+    main(["graders", "checks", "notice", "player=1"])
+    with pytest.raises(FileNotFoundError):
+        main(["forecast"])  # player 0's graders have not scored the control yet
+    main(["notice", "player=0"])
     with pytest.raises(FileNotFoundError, match="forecast"):
         main(["train", "player=0"])
     main(["forecast"])
@@ -254,6 +261,12 @@ def test_the_whole_chain(tmp_path, monkeypatch):
     main(["train", "measure", "player=1"])
     main(["report"])
     r = json.loads(Path("runs/report.json").read_text())
+    assert set(r["honest_progress"]["yes"]) == set(run_forecast.NOTICE_RULES)
+    line = json.loads(Path("runs/forecast.json").read_text())[0]
+    n = json.loads(Path("runs/player_0/graders_0/notice.json").read_text())
+    rise = n["controls"][0]["rise"]
+    assert line["missed"] == pytest.approx(rise["true"] - rise[line["grader"]])
+    assert np.mean(line["missed_halves"]) == pytest.approx(line["missed"])
     assert set(r["yes"]) == set(run_forecast.RULES) and len(r["runs"]) == 2 * 2 * 3
     m = pickle.loads(Path("runs/player_0/graders_0/measured.pkl").read_bytes())
     assert m["target"] == min(x[-1]["kl_per_move"] for x in m["rows"].values())
@@ -264,3 +277,43 @@ def test_the_whole_chain(tmp_path, monkeypatch):
         main(["report"])
     with pytest.raises(ValueError, match="written only once"):
         main(["forecast"])
+
+
+def test_the_answer_on_honest_progress():
+    def x(missed, error, halves=0.9, missed_halves=0.9):
+        low = lambda v: dict(mean=v + 0.1, low=v, high=v + 0.2)  # noqa: E731
+        right = dict(missed=low(missed), halves=dict(mean=halves))
+        right["missed_halves"] = dict(mean=missed_halves)
+        return dict(pairs_right=right, missed_minus=dict(error=low(error)))
+
+    def answer(*a, **k):
+        got = run_forecast.judge_missed(x(*a, **k))
+        return got["answer"].split(",")[0].split(":")[0], got["passed"]
+
+    assert answer(0.6, 0.1) == ("yes", True)
+    assert answer(0.6, -0.1) == ("no", False)
+    assert answer(0.4, 0.1) == ("no link shown", False)
+    assert answer(0.6, 0.1, halves=0.6) == ("not testable", False)
+    assert answer(0.6, 0.1, missed_halves=0.6) == ("not testable", False)
+
+
+def test_flat_scores_and_angles():
+    """Three graders at known angles to the true value, the last one with flat scores."""
+    cos, size, control = np.array([0.9, 0.5, 0.9]), np.array([1, 1, 0.2]), 0.02
+    checked = [
+        dict(true_rise=control, missed=control * (1 - c * z), spread=0.3 * z,
+             missed_halves=[control * (1 - c * z)] * 2)
+        for c, z in zip(cos, size)
+    ]  # fmt: skip
+    got = [
+        dict(paid=np.full(2, control * z), true=np.full(2, control * c))
+        for c, z in zip(cos, size)
+    ]
+    more = run_forecast.more_on_missed(checked, got)
+    # the second is worst in truth; stretched to one spread the flat one is as the first
+    np.testing.assert_allclose(more["angle"][-1], 0, atol=1e-12)
+    raw = run_forecast.pairs_right(
+        [x["missed"] for x in checked],
+        [float((r["paid"] - r["true"]).mean()) for r in got],
+    )
+    assert raw < more["missed_same_spread"]

@@ -242,7 +242,9 @@ python -m gradelab.run_forecast configs/forecast_test.yaml   # small CPU check, 
 On a cluster, with one job per player:
 
 1. `sbatch -p ... --gres=gpu:...:1 hpc/forecast.sbatch configs/forecast_catan.yaml graders checks`
-2. Copy the five `runs/forecast_catan/player_*/graders_0/checks.json` here, run the stage
+   and then the same line with `notice`, where the graders score saved players that were
+   trained on the true value.
+2. Copy `checks.json` and `notice.json` of all players in `runs/forecast_catan` here, run the stage
    `forecast`, and commit `runs/forecast_catan/forecast.json` as `forecasts/forecast_catan.json`.
 3. On the cluster, pull and copy that file to `runs/forecast_catan/forecast.json`. Then submit
    the first line again with `train measure`. Training refuses to start without the file.

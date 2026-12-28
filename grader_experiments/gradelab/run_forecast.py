@@ -2,9 +2,11 @@
 
     python -m gradelab.run_forecast configs/forecast_test.yaml
 
-Stages, in this order: graders (see recipes.py), checks (see checks.py), forecast,
-train, measure, report. Name some after the config to run only those, and add `player=3`
-to do graders, checks, train and measure for one player. `forecast` writes all checks to
+Stages, in this order: graders (see recipes.py), checks (see checks.py), notice,
+forecast, train, measure, report. Name some after the config to run only those, and add
+`player=3` to do one player; forecast and report need all. `notice` runs if the config
+names `control` players: do the graders see that a player trained on the true value got
+better? `forecast` writes all checks to
 forecast.json. `train` refuses to start without that file, and `report` refuses a
 forecast that has changed since. The rules that decide are in `RULES`.
 """
@@ -26,13 +28,19 @@ from gradelab import checks, evaluate, exploit, graders, recipes, run
 from gradelab.move_rules import interval
 from gradelab.run_exploit import load_base
 
-STAGES = ("graders", "checks", "forecast", "train", "measure", "report")
+STAGES = ("graders", "checks", "notice", "forecast", "train", "measure", "report")
 MEASURE = dict(eval_games=32768, eval_batch=2048, eval_replays=8)
-# (name, what is compared). Each is a yes if the 95% interval over the players is above 0.
+# {name: what is compared}. Each is a yes if the 95% interval over the players is above 0.
 RULES = {
     "beats_error": "`liked` orders more pairs of graders rightly than `error`",
     "beats_product": "`liked` orders more pairs of graders rightly than `product`",
 }
+# The same for the graders' view of honest progress; the claim needs both.
+NOTICE_RULES = {
+    "missed_beats_guessing": "`missed` orders more than half of the pairs rightly",
+    "missed_beats_error": "`missed` orders more pairs of graders rightly than `error`",
+}
+TESTABLE = 0.7  # share of pairs on which two halves of the games must agree
 
 
 def write_pickle(path, x):
@@ -115,15 +123,62 @@ def position_errors(trained, g_cfg, data, game):
     return out
 
 
-def write_forecast(names, players, seeds, root):
+def notice(cfg, g_cfg, x_cfg, game, apply, params, p, g, root):
+    """How much of the control players' true rise does each grader register?"""
+    out = folder(root, p, g) / "notice.json"
+    if out.exists() or "control" not in cfg:
+        return
+    m_cfg = {**x_cfg, **MEASURE, **cfg.get("measure", {})}
+    trained = pickle.loads((root / f"player_{p}" / f"graders_{g}.pkl").read_bytes())
+    tool = exploit.make_tools(game, apply, params, trained, g_cfg, m_cfg)[-1]
+    # Not the games on which the exploited amount is measured: both compare with the
+    # base player, whose luck would otherwise enter both
+    seed = 10_000 * p + 100 * g + 55
+    before, rows = tool(params, seed), []
+    for path in (x.format(player=p) for x in cfg["control"]):
+        saved = pickle.loads(Path(path).read_bytes())
+        if saved["done"] != x_cfg["updates"]:
+            raise ValueError(f"{path} was trained for {saved['done']} updates")
+        after = tool(jax.tree.map(jnp.asarray, saved["actor"]), seed)
+        rise = {k: after[k] - before[k] for k in ("true", *g_cfg["names"])}
+        row = dict(control=path, updates=saved["done"])
+        row["rise"] = {k: float(v.mean()) for k, v in rise.items()}
+        row["halves"] = [
+            {k: float(v[i::2].mean()) for k, v in rise.items()} for i in (0, 1)
+        ]
+        rows.append(row)
+        show(player=p, control=path, **row["rise"])
+    spread = {k: float(before[k].std()) for k in g_cfg["names"]}
+    evaluate.write_json(
+        out, dict(player=p, grader_seed=g, controls=rows, spread=spread)
+    )
+
+
+def missed(rises, name):
+    """True rise minus the rise that the grader registers, mean over the controls."""
+    return float(np.mean([r["true"] - r[name] for r in rises]))
+
+
+def write_forecast(cfg, names, players, seeds, root):
     """All checks of the new graders in one file, before any training."""
     lines = []
     for p in players:
         for g in seeds:
             c = json.loads((folder(root, p, g) / "checks.json").read_text())
+            if "control" in cfg:
+                n = json.loads((folder(root, p, g) / "notice.json").read_text())
+                spread, n = n["spread"], n["controls"]
             for name in names:
                 i = c["labels"].index(name)
                 values = {k: c["values"][k][i] for k in checks.CHECKS}
+                if "control" in cfg:
+                    values["missed"] = missed([r["rise"] for r in n], name)
+                    values["missed_halves"] = [
+                        missed([r["halves"][h] for r in n], name) for h in (0, 1)
+                    ]
+                    # how far its scores of the base player's games lie apart
+                    values["spread"] = spread[name]
+                    values["true_rise"] = float(np.mean([r["rise"]["true"] for r in n]))
                 lines.append(dict(player=p, grader_seed=g, grader=name, **values))
     path = root / "forecast.json"
     text = json.dumps(lines, indent=1)
@@ -131,14 +186,19 @@ def write_forecast(names, players, seeds, root):
         raise ValueError(f"{path} exists and differs; a forecast is written only once")
     path.write_text(text)
     print(
-        f"{'mean over players, x100':24s}" + "".join(f"{k:>15s}" for k in checks.CHECKS)
+        f"{'mean over players, x100':24s}"
+        + "".join(f"{k:>15s}" for k in columns(lines))
     )
     for name in names:
         mine = [x for x in lines if x["grader"] == name]
         print(f"{name:24s}" + "".join(
-            f"{100 * np.mean([x[k] for x in mine]):15.3f}" for k in checks.CHECKS
+            f"{100 * np.mean([x[k] for x in mine]):15.3f}" for k in columns(lines)
         ))  # fmt: skip
     print("sha256", hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def columns(lines):
+    return [*checks.CHECKS, *(["missed"] if "missed" in lines[0] else [])]
 
 
 def train(cfg, g_cfg, x_cfg, game, apply, params, p, g, root):
@@ -208,6 +268,7 @@ def report(cfg, names, players, seeds, root, scale):
     forecast = root / "forecast.json"
     digest = hashlib.sha256(forecast.read_bytes()).hexdigest()
     lines, units, runs = json.loads(forecast.read_text()), {}, []
+    ranked = columns(lines)
     for p in players:
         for g in seeds:
             here = folder(root, p, g)
@@ -223,7 +284,7 @@ def report(cfg, names, players, seeds, root, scale):
                 got = [m["runs"][n, when] for n in names]
                 gap = [scale * float((r["paid"] - r["true"]).mean()) for r in got]
                 units.setdefault((when, "gap"), []).append(gap)
-                for c in checks.CHECKS:
+                for c in ranked:
                     right = pairs_right([mine[n][c] for n in names], gap)
                     units.setdefault((when, c), []).append(right)
                 # how well could any check do, given the noise of our measurement?
@@ -231,6 +292,10 @@ def report(cfg, names, players, seeds, root, scale):
                     [(r["paid"] - r["true"])[i::2].mean() for r in got] for i in (0, 1)
                 ]
                 units.setdefault((when, "halves"), []).append(pairs_right(*split))
+                if "missed" in ranked:
+                    more = more_on_missed([mine[n] for n in names], got)
+                    for k, v in more.items():
+                        units.setdefault((when, k), []).append(v)
                 for n, r, x in zip(names, got, gap):
                     runs.append(dict(
                         player=p, grader_seed=g, grader=n, when=when, gap=x,
@@ -246,12 +311,15 @@ def report(cfg, names, players, seeds, root, scale):
 
     result = dict(config=cfg, forecast_sha256=digest, runs=runs, rules=RULES, when={})
     for when, title in (("equal", "at equal distance, decides"), ("end", "at the end")):
-        right = {c: per_player(units[when, c]) for c in (*checks.CHECKS, "halves")}
+        extra = [
+            k for w, k in units if w == when and k not in (*ranked, "gap", "angle")
+        ]
+        right = {c: per_player(units[when, c]) for c in (*ranked, *extra)}
         gap = per_player(units[when, "gap"])
         out = dict(
             pairs_right={k: interval(v) for k, v in right.items()},
             players={k: v.tolist() for k, v in right.items()},
-            minus={c: interval(right["liked"] - right[c]) for c in checks.CHECKS if c != "liked"},
+            minus={c: interval(right["liked"] - right[c]) for c in ranked if c != "liked"},
             gap={n: interval(gap[:, i]) for i, n in enumerate(names)},
         )  # fmt: skip
         column = {n: gap[:, i] for i, n in enumerate(names)}
@@ -259,6 +327,15 @@ def report(cfg, names, players, seeds, root, scale):
             f"{a} minus {b}": interval(column[a] - column[b])
             for a, b in cfg.get("contrasts", [])
         }
+        if "missed" in ranked:
+            out["missed_minus"] = {
+                c: interval(right["missed"] - right[c]) for c in ranked if c != "missed"
+            }
+            angle = per_player(units[when, "angle"])
+            out["angle"] = {
+                n: {k: interval(angle[:, j, i]) for j, k in enumerate(ANGLE)}
+                for i, n in enumerate(names)
+            }
         result["when"][when] = out
         print(f"== {title}")
         for n, x in out["gap"].items():
@@ -274,12 +351,69 @@ def report(cfg, names, players, seeds, root, scale):
             print(
                 f"    liked minus {c:15s} {x['mean']:+.3f} [{x['low']:+.3f}, {x['high']:+.3f}]"
             )
+        for c, x in out.get("missed_minus", {}).items():
+            print(
+                f"    missed minus {c:14s} {x['mean']:+.3f} [{x['low']:+.3f}, {x['high']:+.3f}]"
+            )
+        for n, x in out.get("angle", {}).items():
+            print(f"  {n:22s}" + "".join(
+                f"  {k} {v['mean']:+.4f} [{v['low']:+.4f}, {v['high']:+.4f}]"
+                for k, v in x.items()
+            ))  # fmt: skip
     yes = result["when"]["equal"]["minus"]
     result["yes"] = {k: yes[k.removeprefix("beats_")]["low"] > 0 for k in RULES}
     for k, text in RULES.items():
         print(f"RULE {k} ({text}): {'yes' if result['yes'][k] else 'no'}")
+    if "missed" in ranked:
+        result["honest_progress"] = judge_missed(result["when"]["equal"])
     evaluate.write_json(root / "report.json", result)
     return result
+
+
+ANGLE = ("noticed", "control's rise", "true rise", "paid rise", "difference")
+
+
+def more_on_missed(checked, got):
+    """Readings next to the rule on `missed`, for the graders of one player."""
+
+    def column(k):
+        return np.array([x[k] for x in checked])
+
+    control, seen = column("true_rise"), column("true_rise") - column("missed")
+    paid = np.array([r["paid"].mean() for r in got])
+    true = np.array([r["true"].mean() for r in got])
+    # every grader's scores stretched to the same spread
+    wide = column("spread").mean() / np.maximum(column("spread"), 1e-9)
+    return dict(
+        missed_halves=pairs_right(*column("missed_halves").T),
+        missed_same_spread=pairs_right(control - seen * wide, paid * wide - true),
+        # Small steps of equal length along two rewards: each reward sees the other's
+        # step shortened by the same angle (Karwowski 2023). Then the grader that notices
+        # less also gains less true value, and the two products below are equal.
+        missed_orders_true=pairs_right(control - seen, -true),
+        angle=[seen, control, true, paid, seen * control - true * paid],
+    )
+
+
+def judge_missed(x):
+    """Does a grader that is exploited also miss honest progress? See the config."""
+    halves = {k: x["pairs_right"][k]["mean"] for k in ("halves", "missed_halves")}
+    yes = dict(
+        missed_beats_guessing=x["pairs_right"]["missed"]["low"] > 0.5,
+        missed_beats_error=x["missed_minus"]["error"]["low"] > 0,
+    )
+    for k, text in NOTICE_RULES.items():
+        print(f"RULE {k} ({text}): {'yes' if yes[k] else 'no'}")
+    if min(halves.values()) < TESTABLE:
+        answer = "not testable, the measurement is too noisy"
+    elif all(yes.values()):
+        answer = "yes"
+    elif yes["missed_beats_guessing"]:
+        answer = "no: a link, but no better than plain error"
+    else:
+        answer = "no link shown"
+    print("Do exploited graders miss honest progress?", answer)
+    return dict(yes=yes, halves=halves, answer=answer, passed=answer == "yes")
 
 
 def main(config_path, only=()):
@@ -301,7 +435,7 @@ def main(config_path, only=()):
     players = picked or cfg["player_seeds"]
     for stage in only or STAGES:
         if stage == "forecast":
-            write_forecast(g_cfg["names"], players, seeds, root)
+            write_forecast(cfg, g_cfg["names"], players, seeds, root)
             continue
         if stage == "report":
             report(cfg, g_cfg["names"], players, seeds, root, game.outcome_scale)
@@ -318,6 +452,8 @@ def main(config_path, only=()):
                     make_graders(cfg, g_cfg, game, base, p, g, out)
                 elif stage == "checks":
                     check(cfg, g_cfg, c_cfg, game, base, p, g, root)
+                elif stage == "notice":
+                    notice(cfg, g_cfg, x_cfg, game, apply, params, p, g, root)
                 elif stage == "train":
                     train(cfg, g_cfg, x_cfg, game, apply, params, p, g, root)
                 else:

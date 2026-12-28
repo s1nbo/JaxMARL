@@ -1,7 +1,7 @@
 #!/bin/bash
 # One job per player, for the stages named after the config. In this order:
 #   sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/forecast.sbatch configs/forecast_catan.yaml graders checks
-#   ... write and commit the forecast, see the README ...
+#   ... `notice` in the same way, then write and commit the forecast, see the README ...
 #   sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/forecast.sbatch configs/forecast_catan.yaml train measure
 # Submit the same line again to continue after a stop. Checks and trainings go on where
 # they were, a player's eight graders are trained in one go.
