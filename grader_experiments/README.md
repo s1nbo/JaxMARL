@@ -249,11 +249,12 @@ for any config whose `player` names a memory. The true values then come from rep
 which every seat goes on with what it remembers. Where the player's hidden cards are
 redrawn (`view`), the others remember the game as they would have seen it with those
 cards (`look_back` in `gradelab/truth.py`). The report also prints the paired drop in
-squared error from `position` to each grader, on which the rule in the config rests:
+squared error from `position` to each grader, on which the rule in the config rests.
+The run is done and the rule was not met: the S5 grader is no better than `position`.
 
 ```sh
 python -m gradelab.run configs/hanabi_s5_players_test.yaml   # small CPU check
-sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # not run yet
+sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # done
 ```
 
 ### Pilot with weaker players
