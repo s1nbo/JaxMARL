@@ -191,6 +191,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
+| `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
 ### Following single moves
@@ -201,6 +202,8 @@ Which changed moves raise the score, and what do they do to the true value? Afte
 ```sh
 python -m gradelab.run_move_effects configs/move_effects_test.yaml    # small CPU check
 python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, about 6 h on a V100S
+python -m gradelab.run_move_effects configs/move_effects_catan_repeat.yaml   # grader seeds 1 and 2
+python -m gradelab.run_move_effects configs/move_effects_hanabi.yaml  # simple graders in Hanabi
 ```
 
 At a decision where the trained player and the base player choose different moves,
@@ -214,6 +217,15 @@ It splits the sum by how likely the base player was to make the new move: `never
 On a cluster, `python -m gradelab.run_move_effects CONFIG pack` first copies the
 trained players into small files, then `hpc/move_effects.sbatch` runs one job per
 player and the stage `report` puts them together.
+
+The last two configs hold rules that were fixed before their runs. `gradelab.move_rules`
+applies them to the report; the results of grader seed 0, known by then, do not decide:
+
+```sh
+python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
+    --seen runs/move_effects_catan/report.json
+python -m gradelab.move_rules runs/move_effects_hanabi/report.json
+```
 
 ### A player with memory
 

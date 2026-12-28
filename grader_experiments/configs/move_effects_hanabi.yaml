@@ -1,0 +1,31 @@
+# The Hanabi side of move_effects_catan.yaml: players trained by exploit_hanabi_full.yaml,
+# paid by the points on the table (`score`) or by points and turn (`score_fit`).
+# The learned graders are left out, they were not exploited in Hanabi. No training.
+# Not run yet.
+#
+# Already seen, for the same trained players: a small CPU check with other code gave
+# "never" 55% of the exploited amount for `score`. So this run makes that number
+# precise. It is not an independent repeat, which would need new training.
+#
+# Decided before the run, for players paid by `score`, at their own positions, 95%
+# intervals over the five players:
+#   0. "Most of the exploited points come from moves the base player almost never makes"
+#      is said for Hanabi only if "never" minus half of the whole exploited amount has
+#      its interval above 0. This is stricter than the rule for Catan was (a share over
+#      half), because 48.4% there showed that a share near half can't be told from half.
+#      Catan would have failed this one too. If it fails, the paper gives the share as a
+#      number and does not say "most" for any game.
+#   1. and 2. as in move_effects_catan_repeat.yaml.
+# score_fit is reported next to it and does not decide.
+#   python -m gradelab.move_rules runs/move_effects_hanabi/report.json
+# First check that the sums agree with the training's own report.
+label: ""
+out: runs/move_effects_hanabi
+exploit_from: configs/exploit_hanabi_full.yaml
+rules: [most, rarest_most_overpaid, harm_not_charged]
+rewards: [score, score_fit, truth]
+positions: [own]
+batches: 60
+decisions: 2048
+replays: 2
+games: 512
