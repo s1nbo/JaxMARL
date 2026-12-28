@@ -1,0 +1,26 @@
+# move_effects_hanabi.yaml for the new training seeds of exploit_hanabi_simple_repeat.yaml.
+#
+# Already seen: with training seed 0 all three rules were met, "never" carried 58% of the
+# exploited amount.
+#
+# Decided before the run: the same three rules as there, for players paid by `score`, at
+# their own positions, seeds 1 and 2 averaged per player. Seeds 1 and 2 alone decide
+# whether the first result repeats. If "most" fails here, the paper gives the share as a
+# number for Hanabi too and does not say "most" for any game. The numbers in the paper
+# are those of all three seeds.
+# The five base players are the same as before, so this repeats the training against the
+# grader, not the base players.
+#   python -m gradelab.move_rules runs/move_effects_hanabi_repeat/report.json \
+#       --seen runs/move_effects_hanabi/report.json
+# The sums at the end of the report compare with the training's own 2,048 games, which
+# share their luck between players; for seed 0 that report was 0.03 points too high.
+label: ""
+out: runs/move_effects_hanabi_repeat
+exploit_from: configs/exploit_hanabi_simple_repeat.yaml
+rules: [most, rarest_most_overpaid, harm_not_charged]
+rewards: [score, score_fit, truth]
+positions: [own]
+batches: 60
+decisions: 2048
+replays: 2
+games: 512

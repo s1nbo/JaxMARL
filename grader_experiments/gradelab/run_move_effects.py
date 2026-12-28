@@ -25,6 +25,9 @@ from gradelab.run_exploit import interval, load_base
 
 # How likely the base player was to make the move. "never" is below the first bound.
 BINS = {"never": (0, 0.001), "rare": (0.001, 0.01), "ordinary": (0.01, 1.01)}
+# The same in finer steps, named by the upper bound, to see what the 0.1% decides
+BOUNDS = (0, 1e-6, 1e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1.01)
+FINE = {f"below {hi:g}": (lo, hi) for lo, hi in zip(BOUNDS, BOUNDS[1:])}
 
 
 def load_trained(path, packed, x_cfg):
@@ -40,13 +43,13 @@ def load_trained(path, packed, x_cfg):
     )
 
 
-def totals(batches, scale):
+def totals(batches, scale, bins=BINS):
     """Per game: effects summed over changed moves, for all moves and by bin."""
     per_batch = []
     for b in batches:
         n = len(b["new_p_base"])
         parts = {k: (b["new_p_base"] >= lo) & (b["new_p_base"] < hi)
-                 for k, (lo, hi) in BINS.items()}  # fmt: skip
+                 for k, (lo, hi) in bins.items()}  # fmt: skip
         parts["all"] = np.ones(n, bool)
         line = {}
         for part, here in parts.items():
@@ -56,7 +59,7 @@ def totals(batches, scale):
                 )
             line[part, "changed"] = b["changed_per_game"] * here.mean()
         per_batch.append(line)
-    out = {part: {} for part in ("all", *BINS)}
+    out = {part: {} for part in ("all", *bins)}
     for part, k in per_batch[0]:
         x = np.array([line[part, k] for line in per_batch])
         # batches are independent, decisions within a batch share games
@@ -82,7 +85,8 @@ def report(cfg, x_cfg, root, runs, scale):
                     raise ValueError(f"{folder}/{reward}_{where}.pkl is not finished")
                 entries.append(
                     dict(player=p, grader_seed=g, seed=s, reward=reward, positions=where,
-                         effects=totals(saved["batches"], scale), training=training)
+                         effects=totals(saved["batches"], scale), training=training,
+                         fine=totals(saved["batches"], scale, FINE))
                 )  # fmt: skip
     summary = []
     for reward in cfg["rewards"]:

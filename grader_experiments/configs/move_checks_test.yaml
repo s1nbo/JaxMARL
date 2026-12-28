@@ -1,0 +1,13 @@
+# Small check on a CPU. Its numbers are tests, not results.
+# Needs a finished `python -m gradelab.run configs/hanabi_test.yaml`.
+label: "TEST RUN, small Hanabi, not a result"
+out: runs/move_checks_test
+graders:
+  - {from: configs/hanabi_test.yaml, seeds: [0]}
+rules: []
+decides: position
+graders_shown: [score, position]
+cut: [5, 25]
+kinds:
+  own: {batches: 4, decisions: 64, replays: 8, games: 128}
+  random: {batches: 4, decisions: 256, replays: 2, games: 128}

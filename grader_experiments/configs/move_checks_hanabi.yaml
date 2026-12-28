@@ -1,0 +1,20 @@
+# move_checks_catan.yaml for Hanabi. Players paid by the points on the table (`score`)
+# were exploited, players paid by learned graders were not.
+# Already seen in a small CPU check with other code: for `own` moves the slope is 1.0 to
+# 1.1 for `position`, but only 0.5 to 0.9 for `score`. So the usual check does warn of
+# `score`, and rules 1 and 2 of Catan are not asked here.
+# Decided before the run, for `score`: training_picks_the_errors, as in Catan.
+label: ""
+out: runs/move_checks_hanabi
+graders:
+  - {from: configs/hanabi_long_graders.yaml, seeds: [0]}
+trained:
+  - runs/move_effects_hanabi/report.json
+  - runs/move_effects_hanabi_repeat/report.json  # two new training seeds, same job
+rules: [training_picks_the_errors]
+decides: score
+graders_shown: [score, score_fit, position, history_gru, full]
+cut: [10, 50]  # as in exploit_hanabi_full.yaml
+kinds:
+  own: {batches: 60, decisions: 256, replays: 16, games: 512}
+  random: {batches: 60, decisions: 2048, replays: 2, games: 512}
