@@ -15,7 +15,8 @@ gain over one that sees the position. The reverse does not hold: a cleared memor
 also something the player never met in training, so a difference is an upper bound on
 what the past is worth.
 
-Stages: train, test; name one after the config to run only it.
+Stages: train, test; name one after the config to run only it. With player=N only
+that player is worked on, so several jobs can share a config.
 """
 
 import json
@@ -148,13 +149,17 @@ def summary(data):
 
 def main(config_path, only=()):
     cfg = yaml.safe_load(Path(config_path).read_text())
+    picked = [int(a.removeprefix("player=")) for a in only if a.startswith("player=")]
+    only = [a for a in only if not a.startswith("player=")]
     if set(only) - {"train", "test"}:
         raise ValueError(f"Unknown stage in {only}")
+    if set(picked) - set(cfg["player_seeds"]):
+        raise ValueError(f"Unknown player in {picked}")
     unknown = set(cfg.get("test", {})) - set(DEFAULTS)
     if unknown:
         raise ValueError(f"Unknown test settings: {unknown}")
     game, t_cfg = make_game(cfg), {**DEFAULTS, **cfg.get("test", {})}
-    for seed in cfg["player_seeds"]:
+    for seed in picked or cfg["player_seeds"]:
         folder = Path(cfg["out"]) / f"player_{seed}"
         if not only or "train" in only:
             memory_player.train_player(game, cfg["player"], seed, folder)

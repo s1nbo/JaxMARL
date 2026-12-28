@@ -1,0 +1,45 @@
+# Do graders that read the whole game predict better once the players have a memory?
+# Five Hanabi players with S5, graders trained on their games, and true values from
+# replays in which every seat goes on with its memory. Same graders and settings as
+# hanabi_s5.yaml, which did this for players without memory. There no grader with
+# memory beat `position` (drop in squared error to history_s5, given what the player
+# saw: -0.0009 +- 0.0039 of 0.26).
+# Not run yet. Decided before the run. Train players against these graders only if
+# history_s5 beats `position`, truth `view`:
+#   - the paired drop in squared error, seeds averaged, is above 0 with its 95% interval
+#     over the five players, and
+#   - it is at least 10% of the squared error of `position` (`share` in the report).
+# history_gru is reported next to it but does not decide. No player is left out, also
+# not one with a mean return below 22.
+# Player 0 is the one of hanabi_s5_player.yaml: copy its folder player_0 to
+# runs/hanabi_s5_players first, or it is trained again.
+label: ""
+out: runs/hanabi_s5_players
+game: hanabi
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+player:
+  memory: gradelab.s5_memory:S5
+  hidden: 256
+  total_timesteps: 1.0e+9
+  num_envs: 1024
+  num_steps: 128
+test:  # for gradelab.erase_memory
+  steps: [10, 50]
+  batches: 16
+  positions: 256
+  replays: 32
+replays:
+  positions: 2000
+  replays: 512
+  deals: 1024
+  deal_batch: 64
+  position_batch: 8
+graders:
+  names: [score_fit, position, history_gru, full, history_s5]
+  memory: {s5: "gradelab.s5_memory:S5"}
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64

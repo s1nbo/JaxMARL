@@ -246,6 +246,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
+| `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
 ### Following single moves
@@ -255,7 +256,9 @@ Which changed moves raise the score, and what do they do to the true value? Afte
 
 ```sh
 python -m gradelab.run_move_effects configs/move_effects_test.yaml    # small CPU check
-python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, not run yet
+python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, about 6 h on a V100S
+python -m gradelab.run_move_effects configs/move_effects_catan_repeat.yaml   # grader seeds 1 and 2
+python -m gradelab.run_move_effects configs/move_effects_hanabi.yaml  # simple graders in Hanabi
 ```
 
 At a decision where the trained player and the base player choose different moves,
@@ -270,6 +273,15 @@ On a cluster, `python -m gradelab.run_move_effects CONFIG pack` first copies the
 trained players into small files, then `hpc/move_effects.sbatch` runs one job per
 player and the stage `report` puts them together.
 
+The last two configs hold rules that were fixed before their runs. `gradelab.move_rules`
+applies them to the report; the results of grader seed 0, known by then, do not decide:
+
+```sh
+python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
+    --seen runs/move_effects_catan/report.json
+python -m gradelab.move_rules runs/move_effects_hanabi/report.json
+```
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can
@@ -280,11 +292,24 @@ the memory in the middle of a game and playing on with the same luck:
 
 ```sh
 python -m gradelab.erase_memory configs/hanabi_s5_player_test.yaml   # small CPU check
-python -m gradelab.erase_memory configs/hanabi_s5_player.yaml        # GPU, not run yet
+python -m gradelab.erase_memory configs/hanabi_s5_player.yaml        # GPU, 2.4 h on a V100S
 ```
 
 The rule for going on with such players is in the second config and was fixed before
-the first run. On a cluster: `hpc/memory_player.sbatch`.
+the first run. On a cluster: `hpc/memory_player.sbatch`. The first player met it (its
+result is in the config too).
+
+The next step trains graders on the games of five such players. `gradelab.run` does this
+for any config whose `player` names a memory. The true values then come from replays in
+which every seat goes on with what it remembers. Where the player's hidden cards are
+redrawn (`view`), the others remember the game as they would have seen it with those
+cards (`look_back` in `gradelab/truth.py`). The report also prints the paired drop in
+squared error from `position` to each grader, on which the rule in the config rests:
+
+```sh
+python -m gradelab.run configs/hanabi_s5_players_test.yaml   # small CPU check
+sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # not run yet
+```
 
 ### Pilot with weaker players
 

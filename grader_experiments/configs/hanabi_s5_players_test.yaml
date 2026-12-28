@@ -1,0 +1,38 @@
+# Small check of hanabi_s5_players.yaml on a CPU. Its numbers are tests, not results.
+label: "TEST RUN with S5 players, small Hanabi, not a result"
+out: runs/hanabi_s5_players_test
+game: hanabi
+game_settings:
+  num_colors: 2
+  num_ranks: 5
+  hand_size: 3
+  max_info_tokens: 4
+player_seeds: [0, 1]
+grader_seeds: [0]
+player:
+  memory: gradelab.s5_memory:S5
+  hidden: 64
+  num_envs: 256
+  num_steps: 64
+  total_timesteps: 2.0e+6
+  updates_per_save: 20
+test:
+  steps: [5, 25]
+  batches: 2
+  positions: 128
+  replays: 16
+replays:
+  positions: 400
+  replays: 128
+  deals: 256
+  deal_batch: 64
+  position_batch: 8
+  turn_bins: 5
+graders:
+  names: [score_fit, position, history_gru, history_s5, full]
+  memory: {s5: "gradelab.s5_memory:S5"}
+  hidden: 64
+  rounds: 60
+  games_per_round: 256
+  epochs: 3
+  batch_games: 32

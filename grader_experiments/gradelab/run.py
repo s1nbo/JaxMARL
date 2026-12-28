@@ -16,8 +16,7 @@ import jax.numpy as jnp
 import numpy as np
 import yaml
 
-from gradelab import evaluate, graders
-from gradelab.player import as_policy, train_player
+from gradelab import evaluate, graders, memory_player, player
 from gradelab.rollout import play_recorded
 from gradelab.truth import truths
 
@@ -129,14 +128,20 @@ def predict_positions(params, cfg, data, obs_dim, batch=64):
     return out
 
 
+def player_kind(cfg):
+    """A player whose settings name a memory is one with memory."""
+    return memory_player if "memory" in cfg["player"] else player
+
+
 def get_policy(game, cfg, seed, out_dir):
     if "player_from" in cfg:
         from gradelab.catan_player import load_player
 
         return load_player(game, cfg["player_from"].format(seed=seed))
     # returns at once if training has finished
-    params = train_player(game, cfg["player"], seed, out_dir)
-    return as_policy(game, cfg["player"], params)
+    kind = player_kind(cfg)
+    params = kind.train_player(game, cfg["player"], seed, out_dir)
+    return kind.as_policy(game, cfg["player"], params)
 
 
 def main(config_path, only=()):
@@ -162,7 +167,7 @@ def main(config_path, only=()):
         d = root / f"player_{p}"
         d.mkdir(exist_ok=True)
         if wanted("player") and "player_from" not in cfg:
-            train_player(game, cfg["player"], p, d)
+            player_kind(cfg).train_player(game, cfg["player"], p, d)
         if not (wanted("positions") or wanted("graders")):
             continue
         policy = get_policy(game, cfg, p, d)
@@ -259,6 +264,7 @@ def report(cfg, game, root, g_cfg, r_cfg):
         players=info,
         summary=evaluate.summarise(rows),
         gain_over_position=gains,
+        gain_over_position_summary=evaluate.summarise_gains(gains, rows),
         rows=rows,
     )
     evaluate.write_json(root / "report.json", result)
@@ -278,6 +284,13 @@ def report(cfg, game, root, g_cfg, r_cfg):
                 f"{r['grader']:12s} {r['truth']:6s} {r['rmse']:7.3f} {ci:>7s} "
                 f"{r['bias']:7.3f} {fa:>8s} {fr:>8s}"
             )
+    print("drop in squared error from position to the grader, paired")
+    for r in result["gain_over_position_summary"]:
+        ci = "-" if r["ci95"] is None else f"{r['ci95']:.4f}"
+        print(
+            f"{r['grader']:12s} {r['truth']:6s} {r['gain']:8.4f} {ci:>7s} "
+            f"{100 * r['share']:6.1f}% better for {r['players_better']} of {r['players']}"
+        )
     try:
         from gradelab.plot import plot_report
     except ImportError:

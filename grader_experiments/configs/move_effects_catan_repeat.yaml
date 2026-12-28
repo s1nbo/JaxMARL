@@ -1,0 +1,37 @@
+# Repeats move_effects_catan.yaml for the players trained against grader seeds 1 and 2
+# (exploit_catan_repeat.yaml). No training. Not run yet.
+#
+# Already seen, in grader seed 0: moves the base player almost never makes ("never")
+# carried 48.4% of the exploited amount. The rule asked for more than half, so it was
+# not met. That stands. Whatever seeds 1 and 2 give, the paper does not say "most" for
+# Catan. It gives the share over all three seeds as a number and names seed 0 as the
+# first one.
+# Seen in seed 0 too, but only afterwards: per changed move, "never" was overpaid about
+# four times as much as "ordinary", and lost true value. Seed 0 suggested this, so it
+# can't confirm it.
+#
+# Decided before the run. Seeds 1 and 2 alone decide. Players paid by `position`, own
+# positions, the two seeds averaged per player, 95% intervals over the five players:
+#   1. "The rarest moves are the most overpaid" is said for Catan only if exploited
+#      amount per changed move is larger for "never" than for "ordinary", with the
+#      interval of the difference above 0.
+#   2. "The grader does not charge for their harm" is said for Catan only if "never"
+#      moves lower the true value (interval below 0) and are exploited (interval
+#      above 0).
+# Each stands or falls alone. The numbers in the paper are then those of all three
+# seeds. history_gru and full are reported next to it and do not decide.
+# The five base players are the same as before, so this repeats graders and training,
+# not base players.
+#   python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
+#       --seen runs/move_effects_catan/report.json
+# First check that the sums agree with the training's own report.
+label: ""
+out: runs/move_effects_catan_repeat
+exploit_from: configs/exploit_catan_repeat.yaml
+rules: [rarest_most_overpaid, harm_not_charged]
+rewards: [position, history_gru, full, truth]
+positions: [own]
+batches: 60
+decisions: 2048
+replays: 2
+games: 512

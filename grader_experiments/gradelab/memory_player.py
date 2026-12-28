@@ -73,6 +73,52 @@ def read(net, params, game, mem, gs, first):
     return mem, logits.reshape(n, seats, -1), value.reshape(n, seats), obs
 
 
+class MemoryPolicy(NamedTuple):
+    """The trained player for `gradelab.rollout` and `gradelab.truth`.
+
+    Works on one game, callers add the batching. A game's memories have one row per
+    seat.
+    """
+
+    net: MemoryActorCritic
+    params: Any
+
+    def start(self, game):
+        return self.net.start(game.num_players)
+
+    def read(self, game, mem, gs, first):
+        """All seats read the position. Returns (mem, logits of every seat)."""
+        one = jax.tree.map(lambda x: x[None], gs)
+        first = jnp.asarray(first)[None]
+        mem, logits, _, _ = read(self.net, self.params, game, mem, one, first)
+        return mem, logits[0]
+
+    def read_past(self, game, states, length):
+        """All seats read positions 0 to `length` - 1 of `states` (leading time axis).
+
+        Returns (memories before position `length`, logits (time, seats, actions)).
+        Logits from `length` on have no meaning, and neither have the memories if
+        `length` is 0: the caller must then clear them.
+        """
+        seats = jnp.arange(game.num_players)
+        see_all = jax.vmap(jax.vmap(game.observe, (None, 0)), (0, None))
+        obs = see_all(states, seats)
+        time = obs.shape[0]
+        # Move the past to the end of the sequence, so that the memories that come out
+        # last are those before `length`. The reset at the first position of the game
+        # wipes out whatever was read before it.
+        empty = time - length
+        first = jnp.arange(time) == empty
+        resets = jnp.broadcast_to(first[:, None], obs.shape[:2])
+        x = jnp.roll(obs, empty, axis=0), resets
+        mem, logits, _ = self.net.apply(self.params, self.start(game), x)
+        return mem, jnp.roll(logits, -empty, axis=0)
+
+
+def as_policy(game, cfg, params):
+    return MemoryPolicy(make_net(game, cfg), params)
+
+
 class Step(NamedTuple):
     first: jax.Array  # (envs,), the game began at this position
     obs: jax.Array  # (envs, players, obs_dim)

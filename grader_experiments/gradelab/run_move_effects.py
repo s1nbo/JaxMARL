@@ -145,7 +145,8 @@ def report(cfg, x_cfg, root, runs, scale):
 
 def main(config_path, only=()):
     cfg = yaml.safe_load(Path(config_path).read_text())
-    unknown = set(cfg) - {"label", "out", "exploit_from", *move_effects.DEFAULTS}
+    known = {"label", "out", "exploit_from", "rules", *move_effects.DEFAULTS}
+    unknown = set(cfg) - known  # `rules` is read by gradelab.move_rules
     if unknown:
         raise ValueError(f"Unknown settings: {unknown}")
     cfg = {**move_effects.DEFAULTS, **cfg}
