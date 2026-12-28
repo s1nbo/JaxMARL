@@ -8,6 +8,7 @@ import yaml
 from gradelab import exploit, graders, move_effects, run_move_effects
 from gradelab.games.catan import CatanGameAdapter
 from gradelab.games.hanabi import HanabiGameAdapter
+from gradelab.games.overcooked import OvercookedGameAdapter
 from test_exploit import G_CFG, NAMES, SMALL, fresh_graders, make
 
 CFG = {**move_effects.DEFAULTS, "decisions": 512, "games": 128}
@@ -38,6 +39,7 @@ def test_a_grader_can_read_a_game_one_position_at_a_time():
     [
         (HanabiGameAdapter(**SMALL), (2, 8)),
         (CatanGameAdapter(victory_points=3, max_steps=60), (20, 40)),
+        (OvercookedGameAdapter("coord_ring", max_steps=30), (15, 40)),
     ],
 )
 def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut):

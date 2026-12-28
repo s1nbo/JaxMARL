@@ -189,7 +189,17 @@ does everything:
 
 ```sh
 sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_full.yaml configs/exploit_overcooked.yaml
-bash hpc/chain_report.sh configs/overcooked_full.yaml configs/exploit_overcooked.yaml   # when all are done
+```
+
+The job that finishes last makes both reports. (The first run used an older script; for it,
+`bash hpc/chain_report.sh` with the same configs makes them.)
+
+Then two more grader seeds, in the same folders, and the count of the changed moves
+(see "Following single moves"), which is only for graders that were exploited:
+
+```sh
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_seeds.yaml configs/exploit_overcooked_seeds.yaml
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/move_effects.sbatch configs/move_effects_overcooked.yaml
 ```
 
 ## Training players against the graders

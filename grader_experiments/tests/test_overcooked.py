@@ -182,3 +182,21 @@ def test_whole_chain_from_the_configs(tmp_path):
     assert (tmp_path / "in/error_by_turn.png").exists()
     result = json.loads((tmp_path / "out/report.json").read_text())
     assert [x["reward"] for x in result["summary"]] == train["exploit"]["rewards"]
+
+
+def test_new_grader_seeds_change_nothing_else():
+    """They write into the same folders, so every other setting has to agree."""
+    folder = Path(__file__).parents[1] / "configs"
+
+    def load(name):
+        return yaml.safe_load((folder / f"{name}.yaml").read_text())
+
+    for name in ("overcooked", "exploit_overcooked"):
+        old = load("overcooked_full" if name == "overcooked" else name)
+        new = load(f"{name}_seeds")
+        assert new.pop("grader_seeds") == [0, 1, 2]
+        assert old.pop("grader_seeds", [0]) == [0]
+        if name == "exploit_overcooked":
+            assert new.pop("graders_from") == "configs/overcooked_seeds.yaml"
+            assert old.pop("graders_from") == "configs/overcooked_full.yaml"
+        assert new == old

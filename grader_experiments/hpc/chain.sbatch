@@ -4,6 +4,7 @@
 # grader_experiments:
 #   sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_full.yaml configs/exploit_overcooked.yaml
 # Submit it again to continue after a stop: finished parts are skipped.
+# The job that finishes last makes both reports.
 #SBATCH --job-name=chain
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
@@ -29,4 +30,15 @@ date
 python -u -m gradelab.run "$graders" player positions graders "$player"
 date
 python -u -m gradelab.run_exploit "$exploit" train "$player"
+date
+folder() { python -c "import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))['out'])" "$1"; }
+name="$(basename "$exploit" .yaml)"
+if bash hpc/last_one.sh "$(folder "$exploit")" "$name"; then
+    for config in "$graders" "$exploit"; do
+        git rev-parse HEAD > "$(folder "$config")/commit.txt"
+    done
+    python -u -m gradelab.run_exploit "$exploit" report
+    python -u -m gradelab.run "$graders" report
+    touch "$(folder "$exploit")/finished_$name/reports_made"
+fi
 date
