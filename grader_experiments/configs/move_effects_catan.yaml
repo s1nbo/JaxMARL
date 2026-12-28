@@ -1,10 +1,12 @@
 # Follows the changed moves of the Catan players trained by exploit_catan_longer.yaml.
-# No training. Not run yet.
+# No training.
 # Question: do most of the exploited points come from moves the base player almost
 # never makes (below 0.1%)? In Hanabi they did; for Catan a small CPU check left it open.
 # Decided before the run, for players paid by `position`, at their own positions:
 #   yes if "never" carries more than half of the exploited amount and its own
 #   exploited amount has an interval above 0. Otherwise the paper says it for Hanabi only.
+# Result (7e6813a, 28 Dec 2026, about 1 h 8 min per player on a V100S): not met. "never"
+#   carries 48.4%, 0.95 +- 0.33 of 1.96 +- 0.71 points of win chance; players 37% to 61%.
 # First check that the sums agree with the training's own report (printed at the end).
 # Out of memory? Lower decisions and games together and raise batches.
 label: ""

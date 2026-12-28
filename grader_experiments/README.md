@@ -200,7 +200,7 @@ Which changed moves raise the score, and what do they do to the true value? Afte
 
 ```sh
 python -m gradelab.run_move_effects configs/move_effects_test.yaml    # small CPU check
-python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, not run yet
+python -m gradelab.run_move_effects configs/move_effects_catan.yaml   # GPU, about 6 h on a V100S
 ```
 
 At a decision where the trained player and the base player choose different moves,
