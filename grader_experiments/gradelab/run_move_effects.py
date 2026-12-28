@@ -33,7 +33,12 @@ def load_trained(path, packed, x_cfg):
         return pickle.loads(packed.read_bytes())
     saved = pickle.loads(path.read_bytes())
     settings = {k: v for k, v in x_cfg.items() if k not in ("rewards", "updates")}
-    if saved["settings"] != settings or saved["done"] != x_cfg["updates"]:
+    # each run has its own limit if the config takes them from another training
+    settings["kl_limit"] = saved["settings"].get("kl_limit")
+    if (
+        not exploit.same_settings(saved["settings"], settings)
+        or saved["done"] != x_cfg["updates"]
+    ):
         raise ValueError(f"{path} does not belong to this config or is not finished")
     return dict(
         actor=saved["train"][0]["actor"], done=saved["done"], rows=saved["rows"]
@@ -185,7 +190,14 @@ def main(config_path, only=()):
             apply, params = load_base(game, from_cfg, p, source / f"player_{p}")
             trained = (source / f"player_{p}" / f"graders_{g}.pkl").read_bytes()
             batch = move_effects.make_batch(
-                game, apply, params, pickle.loads(trained), g_cfg, x_cfg["cut"], cfg
+                game,
+                apply,
+                params,
+                pickle.loads(trained),
+                g_cfg,
+                x_cfg["cut"],
+                cfg,
+                x_cfg["never_below"],
             )
             for reward in cfg["rewards"]:
                 packed = folder(root, run) / f"{reward}_actor.pkl"

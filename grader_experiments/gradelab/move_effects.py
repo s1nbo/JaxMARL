@@ -45,7 +45,9 @@ DEFAULTS = dict(
 FINISH_STEPS = 40  # after the cut, drop finished games every so many steps
 
 
-def make_batch(game, apply, base_params, grader_params, g_cfg, cut_range, cfg):
+def make_batch(
+    game, apply, base_params, grader_params, g_cfg, cut_range, cfg, never_below=0.0
+):
     """Returns batch(actor, key, own) -> dict, see the end of this function."""
     low, high = cut_range
     n, reps, games, looks = (cfg[k] for k in ("decisions", "replays", "games", "looks"))
@@ -125,7 +127,9 @@ def make_batch(game, apply, base_params, grader_params, g_cfg, cut_range, cfg):
 
         def one(k, gs, s):
             k_act, k_step = jax.random.split(k)
-            a = exploit.choose(game, partial(apply, actor), base, k_act, gs, s)
+            a = exploit.choose(
+                game, partial(apply, actor), base, k_act, gs, s, never_below
+            )
             return game.step(k_step, gs, a)[0]
 
         def body(c, i):
@@ -147,10 +151,10 @@ def make_batch(game, apply, base_params, grader_params, g_cfg, cut_range, cfg):
         def moves(gs):
             who = game.current_player(gs)
             obs, legal = game.observe(gs, who), game.legal_actions(gs)
-            p = [
-                jax.nn.softmax(masked(f, legal)) for f in (base(obs), apply(actor, obs))
-            ]
-            return *p, (who, game.is_done(gs))
+            p_old = jax.nn.softmax(masked(base(obs), legal))
+            may = exploit.allowed(base(obs), legal, never_below)
+            p_new = jax.nn.softmax(masked(apply(actor, obs), may))
+            return p_old, p_new, (who, game.is_done(gs))
 
         p_old, p_new, (who, done) = jax.vmap(moves)(gs)
         counts = (who == seat) & ~done & (step < cut)

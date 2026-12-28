@@ -190,9 +190,34 @@ on the new player's games would tell the two apart and is not written yet.
 |---|---|
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
+| `gradelab/block_rules.py` | Compares runs without a limit, with the block and with the drift limit |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
+
+### Limits on the learner
+
+Two limits ask what the exploitation needs. `never_below: 0.001` forbids the learner
+every move that the base player makes with a probability below 0.1% at that position.
+`kl_limit_from: CONFIG` lets each player drift only as far from the base player as the
+same player did in that finished training, whichever moves it changes. Without the
+second one, an effect of the first could come from staying closer alone.
+
+The rules for reading the runs are in `configs/exploit_catan_block.yaml` and were fixed
+before the first run. The runs without a limit are `exploit_catan_longer` and
+`exploit_catan_repeat`. One job per player:
+
+```sh
+sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_{block,drift}.yaml
+sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_block_truth.yaml
+for c in block drift block_truth; do
+    python -m gradelab.run_exploit configs/exploit_catan_$c.yaml report
+done
+python -m gradelab.block_rules --help
+```
+
+Forbidding or punishing rare actions is known (Dai et al. 2025, arXiv 2503.18130). Here
+it tests the measurement below.
 
 ### Following single moves
 
