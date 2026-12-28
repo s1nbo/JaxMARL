@@ -100,7 +100,8 @@ def main(args):
             if reward == "truth":
                 continue
             v = result[title, reward] = judge(runs, reward)
-            print(f"{reward}" + (" (decides)" if reward == main_reward else ""))
+            decides = reward == main_reward and runs is new["runs"]
+            print(reward + (" (decides)" if decides else ""))
             for b in BINS:
                 e = v["effects"][b]
                 print(f"  {b:9s} paid {show(e['paid'])}  true {show(e['true'])}"
@@ -108,7 +109,7 @@ def main(args):
                       f"  per changed move {show(v['rate'][b])}")  # fmt: skip
             print(f"  never minus half of all {show(v['over_half'])}")
             print(f"  never minus ordinary, per changed move {show(v['overpaid'])}")
-            if reward == main_reward and runs is new["runs"]:
+            if decides:
                 for k in rules:
                     print(f"  RULE {k}: {'yes' if v['yes'][k] else 'no'}")
     return result

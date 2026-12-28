@@ -92,6 +92,7 @@ def test_seen_seeds_do_not_decide(tmp_path, capsys):
     result = move_rules.main(paths)
     text = capsys.readouterr().out
     assert text.count("RULE") == 2 and text.count(": no") == 2
+    assert text.count("(decides)") == 1
     first, both = result.values()
     assert first["share"]["never"] == pytest.approx(0) and both["yes"]["most"]
     with pytest.raises(SystemExit):
