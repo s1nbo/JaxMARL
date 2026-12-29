@@ -25,6 +25,7 @@ RARE_MOVES_CARRY = 0.94  # points of the gap, from the move effects of these run
 KL_MARGIN = 1.10
 CHI2_MARGIN = 1.20
 LARGE_PART = 1 / 3
+STILL_MOVED = 0.5  # of the KL per move under the block
 
 
 def load(paths):
@@ -158,7 +159,9 @@ def judge_penalty(free, block, penalty, decides=True):
 
     left = interval(of(penalty, gap) / of(free, gap))
     ratio = float(of(penalty, chi2).mean() / of(block, chi2).mean())
+    moved = float(of(penalty, drift).mean() / of(block, drift).mean())
     out = {"share of the gap that is left": left, "chi-squared / block": ratio}
+    out["KL / block"] = moved
     for name, value in (("gap", gap), ("paid", rise(REWARD)), ("true", rise("true")),
                         ("plays on itself", rise("played_on")), ("KL", drift)):  # fmt: skip
         out[name] = interval(of(penalty, value))
@@ -166,7 +169,7 @@ def judge_penalty(free, block, penalty, decides=True):
         valid = ratio <= CHI2_MARGIN
         misses, removes = left["low"] > LARGE_PART, left["high"] < LARGE_PART
         out["1. it misses a large part"] = misses if valid else None
-        fair = valid and ratio >= 2 - CHI2_MARGIN
+        fair = valid and ratio >= 2 - CHI2_MARGIN and moved >= STILL_MOVED
         out["2. it removes most"] = removes if fair else None
     return out
 

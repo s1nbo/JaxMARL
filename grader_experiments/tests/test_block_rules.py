@@ -99,4 +99,8 @@ def test_what_a_penalty_leaves():
     # stronger than meant: only what it misses counts
     got = judge_penalty(FREE, block, with_chi2(arm(paid=0.002), 1.0))
     assert got[misses] is False and got[removes] is None
+    # it stopped the training: no gap, but not because it defends well
+    still = with_chi2(arm(paid=0.002, kl=0.1), 1.9)
+    got = judge_penalty(FREE, block, still)
+    assert got[misses] is False and got[removes] is None
     assert misses not in judge_penalty(FREE, block, block, decides=False)
