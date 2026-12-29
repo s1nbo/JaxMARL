@@ -2,6 +2,7 @@ import pickle
 from pathlib import Path
 
 import jax
+import jax.numpy as jnp
 import numpy as np
 import pytest
 import yaml
@@ -34,28 +35,34 @@ def test_a_grader_can_read_a_game_one_position_at_a_time():
 
 
 @pytest.mark.parametrize(
-    "game,cut",
+    "game,cut,never",
     [
-        (HanabiGameAdapter(**SMALL), (2, 8)),
-        (CatanGameAdapter(victory_points=3, max_steps=60), (20, 40)),
+        (HanabiGameAdapter(**SMALL), (2, 8), 0.0),
+        (HanabiGameAdapter(**SMALL), (2, 8), 0.095),  # with some moves forbidden
+        (CatanGameAdapter(victory_points=3, max_steps=60), (20, 40), 0.0),
     ],
 )
-def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut):
+def test_effects_at_own_positions_add_up_to_the_change_of_training(game, cut, never):
     """The two numbers come from different code: single moves and whole games."""
     apply, base = make(game, 32)
     actor = tree_noise(base, 0.05)
     # and a taste for some moves, so that there is something to add up
     taste = actor["params"]["Dense_1"]
     taste["bias"] += 3.0 * jax.random.normal(jax.random.PRNGKey(3), (game.num_actions,))
+    if never:  # and a base player that likes some moves less
+        base = jax.tree.map(jnp.copy, base)
+        base["params"]["Dense_1"]["bias"] += jnp.linspace(-1, 1, game.num_actions)
     params = fresh_graders(game)
-    batch = move_effects.make_batch(game, apply, base, params, G_CFG, cut, CFG)
+    batch = move_effects.make_batch(
+        game, apply, base, params, G_CFG, cut, CFG, never_below=never
+    )
     parts = [batch(actor, jax.random.PRNGKey(i), True) for i in range(8)]
     got = run_move_effects.totals(parts, 1.0)["all"]
 
     x_cfg = {**exploit.DEFAULTS, "cut": cut, "eval_games": 6144, "eval_batch": 512}
-    x_cfg = {**x_cfg, "eval_replays": 1, "critic_hidden": 16}
+    x_cfg = {**x_cfg, "eval_replays": 1, "critic_hidden": 16, "never_below": never}
     measure = exploit.make_tools(game, apply, base, params, G_CFG, x_cfg)[-1]
-    before, after = measure(base, 0), measure(actor, 0)
+    before, after = measure(base, 0, 0.0), measure(actor, 0)
     for k in ("score", *NAMES, "true"):
         change = after[k] - before[k]
         se = np.hypot(change.std() / np.sqrt(len(change)), got[k]["se"])

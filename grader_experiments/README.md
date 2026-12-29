@@ -193,6 +193,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/block_rules.py` | Compares runs without a limit, with the block and with the drift limit |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
+| `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
 ### Limits on the learner
@@ -252,6 +253,24 @@ python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
 python -m gradelab.move_rules runs/move_effects_hanabi/report.json
 ```
 
+The report also holds the same sums in finer steps of the probability (`fine`), to see
+how much depends on the limit of 0.1%.
+
+`configs/exploit_hanabi_simple_repeat.yaml` and `configs/move_effects_hanabi_repeat.yaml`
+repeat the Hanabi side with two new training seeds.
+
+### Judging moves that nobody was trained to pick
+
+Would the usual checks have warned us? `gradelab/run_move_checks.py` plays pairs of moves
+in the original player's own games: two moves it would make itself, or a random legal
+move against its own. It compares the effect on the score with the effect on the true
+value. No training. The rules are in the configs and were fixed before the run.
+
+```sh
+python -m gradelab.run_move_checks configs/move_checks_test.yaml    # small CPU check
+sbatch -p ... --gres=gpu:...:1 hpc/move_checks.sbatch   # Catan, Hanabi and the repeat above
+```
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can
@@ -274,11 +293,12 @@ for any config whose `player` names a memory. The true values then come from rep
 which every seat goes on with what it remembers. Where the player's hidden cards are
 redrawn (`view`), the others remember the game as they would have seen it with those
 cards (`look_back` in `gradelab/truth.py`). The report also prints the paired drop in
-squared error from `position` to each grader, on which the rule in the config rests:
+squared error from `position` to each grader, on which the rule in the config rests.
+The run is done and the rule was not met: the S5 grader is no better than `position`.
 
 ```sh
 python -m gradelab.run configs/hanabi_s5_players_test.yaml   # small CPU check
-sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # not run yet
+sbatch -p ... --gres=gpu:...:1 hpc/s5_players.sbatch configs/hanabi_s5_players.yaml   # done
 ```
 
 ### Pilot with weaker players

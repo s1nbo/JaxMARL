@@ -1,5 +1,5 @@
 # Repeats move_effects_catan.yaml for the players trained against grader seeds 1 and 2
-# (exploit_catan_repeat.yaml). No training. Not run yet.
+# (exploit_catan_repeat.yaml). No training.
 #
 # Already seen, in grader seed 0: moves the base player almost never makes ("never")
 # carried 48.4% of the exploited amount. The rule asked for more than half, so it was
@@ -25,6 +25,11 @@
 #   python -m gradelab.move_rules runs/move_effects_catan_repeat/report.json \
 #       --seen runs/move_effects_catan/report.json
 # First check that the sums agree with the training's own report.
+# Result (4470ae8, 28 Dec 2026, about 1 h 11 min per player on a V100S): both met. Points of
+#   win chance, 95% intervals: per changed move "never" is overpaid by 0.87 [0.67, 1.07]
+#   more than "ordinary"; "never" changes the true value by -0.63 [-0.79, -0.46] and is
+#   exploited by 0.93 [0.76, 1.11]. Over all three seeds "never" carries 53% of the
+#   exploited amount (history_gru 51%, full 54%). The sums agree.
 label: ""
 out: runs/move_effects_catan_repeat
 exploit_from: configs/exploit_catan_repeat.yaml

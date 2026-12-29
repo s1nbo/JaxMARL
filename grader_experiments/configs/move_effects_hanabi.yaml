@@ -1,7 +1,6 @@
 # The Hanabi side of move_effects_catan.yaml: players trained by exploit_hanabi_full.yaml,
 # paid by the points on the table (`score`) or by points and turn (`score_fit`).
 # The learned graders are left out, they were not exploited in Hanabi. No training.
-# Not run yet.
 #
 # Already seen, for the same trained players: a small CPU check with other code gave
 # "never" 55% of the exploited amount for `score`. So this run makes that number
@@ -19,6 +18,13 @@
 # score_fit is reported next to it and does not decide.
 #   python -m gradelab.move_rules runs/move_effects_hanabi/report.json
 # First check that the sums agree with the training's own report.
+# Result (4470ae8, 28 Dec 2026, 2.5 min per player on a V100S): all three met. In points of
+#   25, 95% intervals: "never" minus half of all +0.065 [0.019, 0.110], its share is 58%
+#   (score_fit 60%); per changed move "never" is overpaid by 0.30 [0.24, 0.35] more than
+#   "ordinary"; it changes the true value by -0.44 [-0.50, -0.37].
+# Sums: the true value agrees, the paid score is 0.029 below the training's report for all
+#   five players. The report gives every player the same luck. 49,152 fresh games per player
+#   (+0.178) agree with the count (+0.172) and not with the report (+0.201).
 label: ""
 out: runs/move_effects_hanabi
 exploit_from: configs/exploit_hanabi_full.yaml

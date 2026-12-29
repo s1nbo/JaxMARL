@@ -46,10 +46,27 @@ FINISH_STEPS = 40  # after the cut, drop finished games every so many steps
 
 
 def make_batch(
-    game, apply, base_params, grader_params, g_cfg, cut_range, cfg, never_below=0.0
+    game,
+    apply,
+    base_params,
+    grader_params,
+    g_cfg,
+    cut_range,
+    cfg,
+    compare="trained",
+    never_below=0.0,
 ):
-    """Returns batch(actor, key, own) -> dict, see the end of this function."""
+    """Returns batch(actor, key, own) -> dict, see the end of this function.
+
+    `compare` says which two moves are played at a decision. "trained": see above.
+    The other two need no trained player (`gradelab.run_move_checks`). "own": two
+    different moves, both drawn from the base player. "random": any other legal move
+    against the base player's. For these `effect` keeps the replays apart.
+    `never_below` is the limit under which the trained player learned.
+    """
     low, high = cut_range
+    if compare not in ("trained", "own", "random"):
+        raise ValueError(f"Unknown comparison {compare}")
     n, reps, games, looks = (cfg[k] for k in ("decisions", "replays", "games", "looks"))
     names = g_cfg["names"]
     nets = {name: graders.make_net(name, g_cfg) for name in names}
@@ -154,20 +171,32 @@ def make_batch(
             p_old = jax.nn.softmax(masked(base(obs), legal))
             may = exploit.allowed(base(obs), legal, never_below)
             p_new = jax.nn.softmax(masked(apply(actor, obs), may))
-            return p_old, p_new, (who, game.is_done(gs))
+            return p_old, p_new, (who, game.is_done(gs), legal.astype(jnp.float32))
 
-        p_old, p_new, (who, done) = jax.vmap(moves)(gs)
+        p_old, p_new, (who, done, legal) = jax.vmap(moves)(gs)
         counts = (who == seat) & ~done & (step < cut)
-        differ = jnp.where(counts, jnp.maximum(p_new - p_old, 0).sum(-1), 0.0)
+        differ = {
+            "trained": jnp.maximum(p_new - p_old, 0).sum(-1),
+            "own": 1 - (p_old**2).sum(-1),  # two draws give different moves
+            "random": (legal.sum(-1) > 1).astype(jnp.float32),  # there is a choice
+        }[compare]
+        differ = jnp.where(counts, differ, 0.0)
         # evenly spaced draws, so that no decision is drawn more often than needed
         total = jnp.cumsum(differ)
         at = (jnp.arange(n) + jax.random.uniform(k_draw)) / n * total[-1]
         idx = jnp.searchsorted(total, jnp.minimum(at, total[-1] * (1 - 1e-6)), "right")
         idx = jnp.minimum(idx, len(total) - 1)
-        p_old, p_new = p_old[idx], p_new[idx]
-        new = jax.random.categorical(k_new, jnp.log(jnp.maximum(p_new - p_old, 0)))
-        old = jax.random.categorical(k_old, jnp.log(jnp.maximum(p_old - p_new, 0)))
-        row = jnp.arange(n)
+        p_old, p_new, row = p_old[idx], p_new[idx], jnp.arange(n)
+        if compare == "trained":
+            for_new = jnp.maximum(p_new - p_old, 0)
+            for_old = jnp.maximum(p_old - p_new, 0)
+            old = jax.random.categorical(k_old, jnp.log(for_old))
+        else:
+            for_old = p_old * (1 - p_old) if compare == "own" else p_old
+            old = jax.random.categorical(k_old, jnp.log(for_old))
+            for_new = p_old if compare == "own" else legal[idx]
+            for_new = for_new.at[row, old].set(0.0)
+        new = jax.random.categorical(k_new, jnp.log(for_new))
         rows = jax.tree.map(
             lambda x: x[idx],
             dict(gs=gs, mem=mem, step=step, cut=cut, seat=seat),
@@ -254,7 +283,9 @@ def make_batch(
         values = {**jax.device_get(values), "true": finish(rows)}
         effect = {}
         for k, v in values.items():
-            v = v.reshape(n, 2, reps).mean(-1)
+            v = v.reshape(n, 2, reps)
+            if compare == "trained":
+                v = v.mean(-1)
             effect[k] = (v[:, 0] - v[:, 1]).astype(np.float16)  # keeps the files small
         return {**jax.device_get(info), "effect": effect}
 

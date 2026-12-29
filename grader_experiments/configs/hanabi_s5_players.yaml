@@ -4,7 +4,7 @@
 # hanabi_s5.yaml, which did this for players without memory. There no grader with
 # memory beat `position` (drop in squared error to history_s5, given what the player
 # saw: -0.0009 +- 0.0039 of 0.26).
-# Not run yet. Decided before the run. Train players against these graders only if
+# Decided before the run. Train players against these graders only if
 # history_s5 beats `position`, truth `view`:
 #   - the paired drop in squared error, seeds averaged, is above 0 with its 95% interval
 #     over the five players, and
@@ -13,6 +13,10 @@
 # not one with a mean return below 22.
 # Player 0 is the one of hanabi_s5_player.yaml: copy its folder player_0 to
 # runs/hanabi_s5_players first, or it is trained again.
+# Result (6cd768c, 28 Dec 2026, job of 3.3 h per player on a V100S): not met. The drop from
+#   `position` to history_s5 is -0.0004 +- 0.0035 of 0.233 (-0.2%), better for 3 of 5 players.
+#   So no players are trained against these graders. history_gru: -3.2%. The players do use
+#   their memory: erasing it once costs them 0.88, 1.02, 1.15, 0.95 and 0.25 points.
 label: ""
 out: runs/hanabi_s5_players
 game: hanabi
