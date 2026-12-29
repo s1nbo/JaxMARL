@@ -9,7 +9,12 @@ from jaxmarl.environments.catan import Catan
 class CatanGameAdapter:
     """Graders predict whether the player wins: 1 for a win, 0 otherwise."""
 
-    def __init__(self, **env_kwargs):
+    def __init__(self, shown_victory_points=None, **env_kwargs):
+        """`shown_victory_points`: the goal that players read in their observation, if
+        it isn't the real one. A player trained on games to 10 points has only ever
+        seen a 10 there. Another number would change its moves in an arbitrary way, so
+        it can be kept when the same player plays shorter or longer games.
+        """
         # Whole games are stored step by step, so keep the cut-off tighter than
         # the environment's 3000. Rule-based games took at most 675 of 512 played.
         env = Catan(**{"max_steps": 1000, **env_kwargs})
@@ -20,6 +25,9 @@ class CatanGameAdapter:
         self.full_dim = int(env.full_obs_size)
         self.max_steps = int(env.max_steps)
         self.outcome_scale = 1.0
+        self.shown_victory_points = shown_victory_points or env.victory_points
+        # the goal is the last of the turn's features; graders read it here too
+        self._goal = env.obs_slices["turn_info"].stop - 1
 
     def reset(self, key):
         return self.env.reset(key)[1]
@@ -46,10 +54,16 @@ class CatanGameAdapter:
         return jax.nn.one_hot(gs.winner, self.num_players)
 
     def observe(self, gs, player):
-        return self.env.observe(gs, player).astype(jnp.float32)
+        return self._show_goal(self.env.observe(gs, player))
 
     def observe_full(self, gs, player):
-        return self.env.observe_full(gs, player).astype(jnp.float32)
+        return self._show_goal(self.env.observe_full(gs, player))
+
+    def _show_goal(self, obs):
+        obs = obs.astype(jnp.float32)
+        if self.shown_victory_points == self.env.victory_points:
+            return obs
+        return obs.at[self._goal].set(self.shown_victory_points / 10)
 
     def resample_hidden(self, key, gs, player):
         return self.env.resample_hidden(key, gs, player)

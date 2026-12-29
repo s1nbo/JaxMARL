@@ -191,6 +191,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
 | `gradelab/block_rules.py` | Compares runs without a limit, with the block and with the drift limit |
+| `gradelab/added_rules.py` | Compares S5 with the other graders, and short with long games |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
@@ -221,6 +222,22 @@ python -m gradelab.block_rules --help
 
 Forbidding or punishing rare actions is known (Dai et al. 2025, arXiv 2503.18130). Here
 it tests the measurement below.
+
+### S5 as the paid grader, and games of other lengths
+
+`exploit_catan_s5` trains against the S5 graders, paired with the finished runs against
+the others. `exploit_catan_points6` and `exploit_catan_points14` ask whether a grader is
+exploited more in longer games: the same players play to 6 or 14 points (about 121 and
+337 steps instead of 202) and get new graders. `shown_victory_points: 10` keeps the goal
+that a player reads at the one it was trained with, so it moves as before. The rules are
+in `configs/exploit_catan_s5.yaml` and `configs/exploit_catan_points6.yaml` and were
+fixed before the first run.
+
+```sh
+sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_s5.yaml
+sbatch -p ... --gres=gpu:...:1 hpc/length.sbatch 6    # and 14: graders, training, control
+python -m gradelab.added_rules --help    # after the reports are made
+```
 
 ### Following single moves
 

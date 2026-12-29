@@ -1,0 +1,23 @@
+# Graders for the players of catan_full.yaml in games to 6 instead of 10 points. The
+# players are not trained again: they are shown the goal they know (10), so the same
+# player plays all lengths and only the end of the game differs. On average a game
+# lasts about 121 steps, against 202 to 10 points (512 games of players 0 and 2).
+label: ""
+out: runs/catan_points6
+game: catan
+game_settings: {num_agents: 2, victory_points: 6, shown_victory_points: 10, max_steps: 500}
+pass_mark: 0.5
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+replays:
+  positions: 1000
+  replays: 256
+  position_batch: 8
+graders:
+  names: [position]
+  hidden: 256
+  rounds: 2000
+  games_per_round: 256
+  epochs: 2
+  batch_games: 32

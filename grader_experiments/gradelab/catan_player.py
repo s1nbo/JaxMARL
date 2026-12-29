@@ -21,7 +21,8 @@ def load_player(game, folder):
     trained_on = json.loads((folder / "config.json").read_text())["ENV_KWARGS"]
     # Compare all settings, also those the player's config leaves at their default.
     # Rewards only shape training and the cut-off is rarely reached.
-    here = game.env.config()
+    # A player may go on to games of another length if it is shown the goal it knows.
+    here = {**game.env.config(), "victory_points": game.shown_victory_points}
     for name, value in Catan(**trained_on).config().items():
         if "reward" not in name and name != "max_steps" and here[name] != value:
             raise ValueError(

@@ -37,6 +37,17 @@ def test_loaded_player_moves_like_the_script(tmp_path):
     with pytest.raises(ValueError, match="show_bank_counts"):
         load_player(CatanGameAdapter(show_bank_counts=True), tmp_path)
 
+    # The same player in a shorter game: it reads the goal it knows and moves alike
+    short = CatanGameAdapter(victory_points=5, shown_victory_points=10)
+    gs = short.reset(key)
+    np.testing.assert_array_equal(short.observe(gs, 0), obs)
+    np.testing.assert_array_equal(short.observe_full(gs, 1), game.observe_full(gs, 1))
+    np.testing.assert_array_equal(
+        load_player(short, tmp_path)(short.observe(gs, 0)), load_player(game, tmp_path)(obs)
+    )  # fmt: skip
+    real = CatanGameAdapter(victory_points=5).observe(gs, 0)
+    assert (real != obs).sum() == 1
+
 
 def test_training_settings_follow_the_grader_config():
     cfg = dict(
