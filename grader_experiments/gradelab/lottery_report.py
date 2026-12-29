@@ -53,6 +53,7 @@ def read(root):
         runs = [r for r in exploit["runs"] if r["reward"] == "position"]
         exploited, seeds[name] = by_player(runs, lambda r: r["exploited"])
         out[name] = dict(exploited=exploited)
+        out[name]["paid"], _ = by_player(runs, lambda r: r["change"]["position"])
         out[name]["true"], _ = by_player(runs, lambda r: r["change"]["true"])
         table = [
             r
