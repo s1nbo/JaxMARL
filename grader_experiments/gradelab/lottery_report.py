@@ -1,11 +1,12 @@
 """Does noise in the outcomes alone make a grader exploitable? Reads finished reports:
 
-    python -m gradelab.lottery_report
+    python -m gradelab.lottery_report [runs]
 
 Applies the rules at the top of configs/exploit_overcooked_lottery10.yaml.
 """
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -105,4 +106,4 @@ def main(root="runs"):
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

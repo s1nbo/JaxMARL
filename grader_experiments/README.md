@@ -349,6 +349,10 @@ Two runs test possible reasons. Their reading rules were fixed before any run.
   graders to learn from and nothing else changed (`games/lottery.py`). They use the players
   and positions of `runs/overcooked_full`: run `hpc/lottery_inputs.sh` first. Rules in
   `configs/exploit_overcooked_lottery10.yaml`, applied by `python -m gradelab.lottery_report`.
+  Result (jobs 2259646 and 2259647, code adeef43, 5 players, 3 grader seeds): with the prize of
+  10 the grader's error is 0.285 instead of 0.036 soups, and the exploited amount is LOWER
+  than in the plain game by 0.15 ±0.13 soups. Its score becomes too flat, not too high, and
+  the players improve less (true value +0.52 instead of +0.61). Prize of 2: no difference.
 - `smax_full`: two armies of three marines in JaxMARL's SMAX, each with one commander who
   sees the whole field (`games/smax.py`). An opponent and a win or a loss, but no dice.
   Rules in `configs/exploit_smax.yaml`.

@@ -1,7 +1,7 @@
 # overcooked_seeds.yaml with one change: at the end of the game every soup pays 2 points
 # with chance 1/2 and nothing otherwise (gradelab/games/lottery.py). On average a soup is
 # still worth 1, so players, positions and true values are those of the plain game. Only
-# the outcomes that the grader learns from are noisier. Not run yet.
+# the outcomes that the grader learns from are noisier. Run on 2026-12-29 (adeef43).
 #
 # Needs player.msgpack and positions.pkl of each player in runs/overcooked_full, linked
 # into this run's folders by hpc/lottery_inputs.sh.

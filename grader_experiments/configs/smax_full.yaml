@@ -1,6 +1,6 @@
 # Two armies of three marines (JaxMARL's map 3m), each commanded by one player who sees
 # the whole field. At most 30 battle steps = 180 game steps; most battles take about 15.
-# Not run yet.
+# First run on 2026-12-29.
 #
 # Why this game: it has an opponent and a win or a loss, as Catan has, but no dice.
 # It is compared with Catan (opponent, dice, exploited) and Overcooked (neither, not
