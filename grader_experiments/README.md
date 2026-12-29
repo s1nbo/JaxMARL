@@ -360,6 +360,9 @@ Two runs test possible reasons. Their reading rules were fixed before any run.
   fight, so the control's rise is unclear (+10.0 ±13.1 points).
 - `smax_fighters`: the same with five new players that decide at least 90% of their battles
   (`gradelab/pick_player.py`). Rules in `configs/exploit_smax_fighters.yaml`.
+  Result (job 2261810): does not count either. The control rises in all 15 runs, but by such
+  different amounts (2 to 48 points) that its interval includes 0 (+13.5 ±18.9). So SMAX could
+  not test the question. `position` is not overpaid in either run; that is an observation only.
 
 ```sh
 sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/smax_fighters.yaml configs/exploit_smax_fighters.yaml
