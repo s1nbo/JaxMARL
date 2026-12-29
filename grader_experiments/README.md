@@ -234,9 +234,9 @@ in `configs/exploit_catan_s5.yaml` and `configs/exploit_catan_points6.yaml` and 
 fixed before the first run.
 
 ```sh
-sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_s5.yaml
-sbatch -p ... --gres=gpu:...:1 hpc/length.sbatch 6    # and 14: graders, training, control
-python -m gradelab.added_rules --help    # after the reports are made
+bash hpc/submit_lengths.sh   # picks the GPU type on which each job should end first
+bash hpc/report_lengths.sh FOLDER   # when all jobs are done
+python -m gradelab.added_rules --help
 ```
 
 ### Following single moves
