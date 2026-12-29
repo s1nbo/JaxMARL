@@ -37,7 +37,7 @@ def load_trained(path, packed, x_cfg):
     saved = pickle.loads(path.read_bytes())
     settings = {k: v for k, v in x_cfg.items() if k not in ("rewards", "updates")}
     # each run has its own limit if the config takes them from another training
-    settings["kl_limit"] = saved["settings"].get("kl_limit")
+    settings["drift_limit"] = saved["settings"].get("drift_limit")
     if (
         not exploit.same_settings(saved["settings"], settings)
         or saved["done"] != x_cfg["updates"]

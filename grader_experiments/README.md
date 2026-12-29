@@ -200,9 +200,9 @@ on the new player's games would tell the two apart and is not written yet.
 
 Two limits ask what the exploitation needs. `never_below: 0.001` forbids the learner
 every move that the base player makes with a probability below 0.1% at that position.
-`kl_limit_from: CONFIG` lets each player drift only as far from the base player as the
-same player did in that finished training, whichever moves it changes. Without the
-second one, an effect of the first could come from staying closer alone.
+`drift_limit_from: CONFIG` lets each player drift only as far from the base player as the
+same player did in that finished training, whichever moves it changes. The distance is
+the KL per move, or chi-squared with `drift_in: chi2`. Without the second one, an effect of the first could come from staying closer alone.
 
 The rules for reading the runs are in `configs/exploit_catan_block.yaml` and were fixed
 before the first run. The runs without a limit are `exploit_catan_longer` and
