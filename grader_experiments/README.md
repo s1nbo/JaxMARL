@@ -248,6 +248,8 @@ On a cluster, with one job per player:
    `forecast`, and commit `runs/forecast_catan/forecast.json` as `forecasts/forecast_catan.json`.
 3. On the cluster, pull and copy that file to `runs/forecast_catan/forecast.json`. Then submit
    the first line again with `train measure`. Training refuses to start without the file.
+   The forecast for Catan was committed before any of these players was trained (sha256
+   `0e898ee6...`). The graders and checks ran at 7b69da4, the control players at 5cfbcd5.
 4. `python -m gradelab.run_forecast configs/forecast_catan.yaml report`. It refuses a
    forecast that differs from the one the players were trained under.
 
