@@ -1,0 +1,11 @@
+# The players with the drift limit. The question and the rules are in
+# move_effects_catan_block.yaml.
+label: ""
+out: runs/move_effects_catan_drift
+exploit_from: configs/exploit_catan_drift.yaml
+rewards: [position]
+positions: [own]
+batches: 240
+decisions: 2048
+replays: 2
+games: 512

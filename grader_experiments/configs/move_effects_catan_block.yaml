@@ -1,0 +1,54 @@
+# Follows the changed moves of the players of exploit_catan_block.yaml (rare moves
+# forbidden) and, with move_effects_catan_drift.yaml, of exploit_catan_drift.yaml (just as
+# far from the base player, with any moves). No training. The question: where does the
+# exploitation that is left sit, and does training find other moves when the rare ones are
+# forbidden?
+#
+# Already seen before these rules were written (2026-12-29, jobs 2259632 and 2259633):
+# gap 1.87 points without a limit, 1.08 with the block, 1.20 with the drift limit. Drift
+# limit minus block 0.13 [-0.28, 0.53], so "rare moves are a cause of the exploitation" is
+# NOT shown. That verdict stands, whatever comes out here. Drift-limited players make 0.40
+# rare moves per game, players without a limit 0.92, which carried 0.94 points. So about
+# 0.4 points were to be expected if the other moves stayed the same.
+# These are the same trained players, only measured with more games.
+#
+# Decided before the run. "Rare" moves are those below 0.1% under the base player ("never"
+# in the report), "other" moves all the rest. Exploited = effect on the paid score minus
+# effect on the true value, at the player's own positions, in points of win chance. The
+# three grader seeds are averaged per player, differences are paired by player, intervals
+# are 95% over the five players.
+#   1. "When rare moves are forbidden, training exploits other moves more" needs the
+#      exploited amount of other moves, block minus drift limit, with its interval above 0.
+#   2. "At the same distance, forbidding rare moves leaves less exploitation" needs the
+#      exploited amount of all moves, drift limit minus block, with its interval above 0.
+#      A yes is reported as a finer second measurement of a comparison that was unclear at
+#      first. It does not turn the verdict above into a yes.
+#   If neither holds, the question stays open, and no more games are added to settle it.
+#   Both can hold. The two numbers add up to what the rare moves of the drift-limited
+#   players carry.
+#   3. "How rare its moves are tells how much a player exploits" needs a prediction made
+#      from the players WITHOUT a limit (move_effects_catan, _catan_repeat, 15 runs). For
+#      each step of rarity they say how much a changed move is overpaid. That curve times
+#      the moves of a limited player is the guess for that player. Its miss (absolute, mean
+#      over block and drift limit) must be smaller than the miss of a guess that ignores
+#      rarity (the average overpayment times the number of changed moves): interval of the
+#      difference above 0. Written on 2026-12-29 after the curve was seen (2.08 points per
+#      move below 1e-6, 0.74 just below 0.1%, 0.06 for everyday moves) and before any count
+#      of the limited players was. Rules 1 and 3 pull in opposite directions: if training
+#      makes up for the rare moves with others, the curve predicts too little.
+#      A guess from the distance alone (gap per KL) is already known to fit (5.1, 5.0 and
+#      5.6 points per unit), so a yes does not make rarity better than distance.
+# Reported without a rule: the share of the rare moves under the drift limit, and the
+# finer steps, above all the moves just above the bound (0.1% to 0.3%).
+#   python -m gradelab.block_moves --block runs/move_effects_catan_block/report.json \
+#       --drift runs/move_effects_catan_drift/report.json \
+#       --free move_effects_catan.json move_effects_catan_repeat.json
+label: ""
+out: runs/move_effects_catan_block
+exploit_from: configs/exploit_catan_block.yaml
+rewards: [position]
+positions: [own]
+batches: 240  # four times as many as in move_effects_catan, since the difference is small
+decisions: 2048
+replays: 2
+games: 512

@@ -191,6 +191,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/exploit.py` | Training and measuring |
 | `gradelab/run_exploit.py`, `gradelab/plot_exploit.py` | Command, report, figure |
 | `gradelab/block_rules.py` | Compares runs without a limit, with the block and with the drift limit |
+| `gradelab/block_moves.py` | Which moves carry what those limited players still exploit? |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
@@ -218,6 +219,9 @@ for c in block drift block_truth chi2 chi2_half chi2_quarter; do
 done
 python -m gradelab.block_rules --help
 ```
+
+Where the exploitation of the limited players sits is a separate, cheap run without any
+training: `bash hpc/submit_block_moves.sh`, rules in `configs/move_effects_catan_block.yaml`.
 
 Forbidding or punishing rare actions is known (Dai et al. 2025, arXiv 2503.18130). Here
 it tests the measurement below.
