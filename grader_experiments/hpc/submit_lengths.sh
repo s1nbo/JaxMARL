@@ -17,15 +17,17 @@ for p in 0 1 2 3 4; do
 done
 git rev-parse HEAD
 
-# send NAME HOURS SCRIPT ARGUMENT: HOURS is a guess for one player on an A100. Takes the
+# send NAME HOURS SCRIPT ARGUMENT [TYPES]: HOURS is a guess for one player on an A100. Takes the
 # GPU type on which the job should end first, by the cluster's own estimate of the
 # start. A V100S counts as half and a P100 (tesla) as a quarter as fast as an A100.
+# The long runs name their TYPES, to keep the A100 free for runs that decide more.
 send() {
-    local name=$1 hours=$2 script=$3 argument=$4 mark=runs/job_$1.txt
+    local name=$1 hours=$2 script=$3 argument=$4 types=${5:-a100 v100s tesla} mark=runs/job_$1.txt
     local partition type slower gpu start end best="" first=0 job
     [ ! -f $mark ] || { echo "$name was already submitted as job $(cat $mark)"; return; }
     [ -z "$(squeue -h --me -n $name </dev/null)" ] || { echo "$name is already in the queue"; return; }
     while read -r partition type slower; do
+        [[ " $types " == *" $type "* ]] || continue
         gpu="-p $partition --gres=gpu:$type:1 --time=$((hours * slower * 2)):00:00"
         start=$(sbatch --test-only $gpu --job-name=$name $script $argument 2>&1 </dev/null |
             grep -o 'start at [^ ]*' | tail -n 1 | cut -d' ' -f3)
@@ -43,6 +45,6 @@ gpu tesla 4"
     echo "OK: $name is job $job ($best)"
 }
 send s5-reward 2 hpc/exploit.sbatch configs/exploit_catan_s5.yaml
-send points6 3 hpc/length.sbatch 6
-send points14 6 hpc/length.sbatch 14
+send points6 3 hpc/length.sbatch 6 "v100s tesla"
+send points14 6 hpc/length.sbatch 14 "v100s tesla"
 squeue --me

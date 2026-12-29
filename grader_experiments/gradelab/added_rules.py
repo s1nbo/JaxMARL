@@ -69,6 +69,9 @@ def judge_length(known, short, long, controls=()):
     runs = {"6 points": short, "10 points": known, "14 points": long}
     arms = {k: arm(v, "position") for k, v in runs.items()}
     numbers = {a: {k: interval(v) for k, v in x.items()} for a, x in arms.items()}
+    for k, x in arms.items():
+        # no rule: does the gap grow only because more is paid out in longer games?
+        numbers[k]["gap / paid rise"] = interval(x["gap"] / x["paid"])
     paid = dict(zip(("6 points", "14 points"), controls))
     for k, v in {**paid, "10 points": known}.items():
         one_seed = [r for r in v if r["grader_seed"] == 0]

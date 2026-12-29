@@ -61,6 +61,8 @@ def test_length_rules():
     rules, numbers = judge((0.01, 0.0), (0.03, 0.0))
     assert rules["2. with game length"] == "the gap grows"
     assert rules["3. 10 points lies between"] is True
+    share = numbers["14 points"]["gap / paid rise"]["mean"]
+    np.testing.assert_allclose(share, 1.0, atol=0.01)
     np.testing.assert_allclose(
         [numbers[k]["control's true rise, seed 0"]["mean"]
          for k in ("6 points", "10 points", "14 points")], [3.0, 1.8, 1.0]
