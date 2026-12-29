@@ -211,7 +211,9 @@ before the first run. The runs without a limit are `exploit_catan_longer` and
 ```sh
 sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_{block,drift}.yaml
 sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_block_truth.yaml
-for c in block drift block_truth; do
+# a chi-squared penalty on moves, after the block is done; _half and _quarter are stronger
+sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_chi2{,_half,_quarter}.yaml
+for c in block drift block_truth chi2 chi2_half chi2_quarter; do
     python -m gradelab.run_exploit configs/exploit_catan_$c.yaml report
 done
 python -m gradelab.block_rules --help

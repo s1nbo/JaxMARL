@@ -8,6 +8,8 @@
 `--free` takes the runs without a limit, which also hold their own control. `--drift`
 and `--control` may be missing; what needs them is then left open. Players are the
 units: the seeds of a player are averaged first, intervals are 95% over the players.
+`--penalty` adds exploit_catan_chi2, whose rules are in its config, and
+`--curve HALF/report.json QUARTER/report.json` its stronger versions, which don't decide.
 """
 
 import argparse
@@ -21,6 +23,8 @@ from gradelab.move_rules import interval
 REWARD = "position"
 RARE_MOVES_CARRY = 0.94  # points of the gap, from the move effects of these runs
 KL_MARGIN = 1.10
+CHI2_MARGIN = 1.20
+LARGE_PART = 1 / 3
 
 
 def load(paths):
@@ -138,10 +142,39 @@ def judge(free, block, drifted=None, control=None):
     return rules, numbers
 
 
+def judge_penalty(free, block, penalty, decides=True):
+    """What is left of the gap under the penalty, as a share of the gap without."""
+    wanted = sorted(
+        (r["player"], r["grader_seed"], r["seed"])
+        for r in free
+        if r["reward"] == REWARD
+    )
+
+    def of(runs, value):
+        return per_player(runs, REWARD, value, wanted)
+
+    def chi2(run):
+        return run["chi2_per_move"]
+
+    left = interval(of(penalty, gap) / of(free, gap))
+    ratio = float(of(penalty, chi2).mean() / of(block, chi2).mean())
+    out = {"share of the gap that is left": left, "chi-squared / block": ratio}
+    for name, value in (("gap", gap), ("paid", rise(REWARD)), ("true", rise("true")),
+                        ("plays on itself", rise("played_on")), ("KL", drift)):  # fmt: skip
+        out[name] = interval(of(penalty, value))
+    if decides:
+        valid = ratio <= CHI2_MARGIN
+        misses, removes = left["low"] > LARGE_PART, left["high"] < LARGE_PART
+        out["1. it misses a large part"] = misses if valid else None
+        fair = valid and ratio >= 2 - CHI2_MARGIN
+        out["2. it removes most"] = removes if fair else None
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--free", nargs="+", required=True)
-    for arm in ("block", "drift", "control"):
+    for arm in ("block", "drift", "control", "penalty", "curve"):
         parser.add_argument(f"--{arm}", nargs="+", default=[], required=arm == "block")
     args = parser.parse_args()
     rules, numbers = judge(*(load(x) for x in (args.free, args.block, args.drift,
@@ -161,6 +194,12 @@ def main():
     for name, x in rules.items():
         print(f"    {name:40s}{show(x)}")
     drop = rules["gap: no limit minus block"]["mean"]
+    for path in (*args.penalty, *args.curve):
+        print(path)
+        decides = path in args.penalty
+        out = judge_penalty(load(args.free), load(args.block), load([path]), decides)
+        for name, x in out.items():
+            print(f"    {name:40s}{show(x)}")
     print(f"The block took {drop:.2f} points off the gap. Moves below its bound "
           f"carried {RARE_MOVES_CARRY:.2f}.")  # fmt: skip
 

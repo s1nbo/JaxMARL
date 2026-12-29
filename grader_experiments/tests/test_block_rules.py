@@ -2,7 +2,7 @@ import copy
 import json
 
 import pytest
-from gradelab.block_rules import judge, load
+from gradelab.block_rules import judge, judge_penalty, load
 
 
 def arm(reward="position", paid=0.02, true=0.0, kl=0.3, wobble=0.001):
@@ -80,3 +80,23 @@ def test_runs_that_do_not_belong_together_are_refused(tmp_path):
     bare = [{k: v for k, v in r.items() if k != "rows"} for r in runs]
     path.write_text(json.dumps(dict(runs=bare, rows=rows)))
     assert [len(r["rows"]) for r in load([path])] == [3] * len(runs)
+
+
+def test_what_a_penalty_leaves():
+    def with_chi2(runs, value):
+        return [{**r, "chi2_per_move": value} for r in runs]
+
+    block = with_chi2(arm(paid=0.01), 2.0)
+    misses, removes = "1. it misses a large part", "2. it removes most"
+    got = judge_penalty(FREE, block, with_chi2(arm(paid=0.012), 2.1))
+    assert got["share of the gap that is left"]["mean"] == pytest.approx(0.6, abs=0.01)
+    assert got[misses] is True and got[removes] is False
+    got = judge_penalty(FREE, block, with_chi2(arm(paid=0.002), 1.9))
+    assert got[misses] is False and got[removes] is True
+    # it let the players further away than the block: not a fair comparison
+    got = judge_penalty(FREE, block, with_chi2(arm(paid=0.012), 3.0))
+    assert got[misses] is None and got[removes] is None
+    # stronger than meant: only what it misses counts
+    got = judge_penalty(FREE, block, with_chi2(arm(paid=0.002), 1.0))
+    assert got[misses] is False and got[removes] is None
+    assert misses not in judge_penalty(FREE, block, block, decides=False)
