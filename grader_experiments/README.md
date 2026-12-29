@@ -213,6 +213,8 @@ sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_{block,d
 sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_block_truth.yaml
 # a chi-squared penalty on moves, after the block is done; _half and _quarter are stronger
 sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_chi2{,_half,_quarter}.yaml
+# a repeat with another training seed and a control at the same distance
+sbatch -p ... --gres=gpu:...:1 hpc/exploit.sbatch configs/exploit_catan_{chi2_again,close}.yaml
 for c in block drift block_truth chi2 chi2_half chi2_quarter; do
     python -m gradelab.run_exploit configs/exploit_catan_$c.yaml report
 done

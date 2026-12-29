@@ -10,6 +10,8 @@ and `--control` may be missing; what needs them is then left open. Players are t
 units: the seeds of a player are averaged first, intervals are 95% over the players.
 `--penalty` adds exploit_catan_chi2, whose rules are in its config, and
 `--curve HALF/report.json QUARTER/report.json` its stronger versions, which don't decide.
+`--again` and `--close` add exploit_catan_chi2_again and exploit_catan_close, a repeat
+with its own rules.
 """
 
 import argparse
@@ -174,10 +176,49 @@ def judge_penalty(free, block, penalty, decides=True):
     return out
 
 
+def judge_again(free, again, close):
+    """The rules in configs/exploit_catan_chi2_again.yaml. Runs of another seed."""
+
+    def of(runs, value):
+        wanted = sorted(
+            (r["player"], r["grader_seed"], r["seed"])
+            for r in (free if runs is free else again)
+            if r["reward"] == REWARD
+        )
+        return per_player(runs, REWARD, value, wanted)
+
+    if len({r["updates"] for r in (*free, *again, *close)}) > 1:
+        raise ValueError("runs of different length")
+    starts = {(r["player"], r["grader_seed"]): r["rows"][0]["true"] for r in again}
+    for r in close:
+        if abs(r["rows"][0]["true"] - starts[r["player"], r["grader_seed"]]) > 0.01:
+            raise ValueError(f"player {r['player']} was not measured on the same games")
+    out = {}
+    for arm, runs in (("penalty", again), ("same distance", close)):
+        for name, value in (("gap", gap), ("paid", rise(REWARD)), ("true", rise("true")),
+                            ("plays on itself", rise("played_on")), ("KL", drift)):  # fmt: skip
+            out[f"{arm}: {name}"] = interval(of(runs, value))
+    left = interval(of(again, gap) / of(free, gap))
+    more = interval(of(close, gap) - of(again, gap))
+    ratio = float(of(close, drift).mean() / of(again, drift).mean())
+    better = interval(of(again, rise("true")) - of(close, rise("true")))
+    out["share of the gap that is left"] = left
+    out["gap: same distance minus penalty"] = more
+    out["true value: penalty minus same distance"] = better
+    out["KL: same distance / penalty"] = ratio
+    kind = more["low"] > 0
+    if ratio > KL_MARGIN or (ratio < 2 - KL_MARGIN and not kind):
+        kind = None
+    out["1. the penalty removes most"] = left["high"] < LARGE_PART
+    out["2. the players improve under it"] = out["penalty: true"]["low"] > 0
+    out["3. the kind of penalty matters"] = kind
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--free", nargs="+", required=True)
-    for arm in ("block", "drift", "control", "penalty", "curve"):
+    for arm in ("block", "drift", "control", "penalty", "curve", "again", "close"):
         parser.add_argument(f"--{arm}", nargs="+", default=[], required=arm == "block")
     args = parser.parse_args()
     rules, numbers = judge(*(load(x) for x in (args.free, args.block, args.drift,
@@ -202,6 +243,12 @@ def main():
         decides = path in args.penalty
         out = judge_penalty(load(args.free), load(args.block), load([path]), decides)
         for name, x in out.items():
+            print(f"    {name:40s}{show(x)}")
+    if args.again and args.close:
+        print("The repeat")
+        for name, x in judge_again(
+            *map(load, (args.free, args.again, args.close))
+        ).items():
             print(f"    {name:40s}{show(x)}")
     print(f"The block took {drop:.2f} points off the gap. Moves below its bound "
           f"carried {RARE_MOVES_CARRY:.2f}.")  # fmt: skip

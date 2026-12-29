@@ -2,7 +2,7 @@ import copy
 import json
 
 import pytest
-from gradelab.block_rules import judge, judge_penalty, load
+from gradelab.block_rules import judge, judge_again, judge_penalty, load
 
 
 def arm(reward="position", paid=0.02, true=0.0, kl=0.3, wobble=0.001):
@@ -104,3 +104,21 @@ def test_what_a_penalty_leaves():
     got = judge_penalty(FREE, block, still)
     assert got[misses] is False and got[removes] is None
     assert misses not in judge_penalty(FREE, block, block, decides=False)
+
+
+def test_the_repeat_needs_less_gap_than_at_the_same_distance():
+    def new(**kw):
+        return [{**r, "seed": 1} for r in arm(**kw)]
+
+    kind = "3. the kind of penalty matters"
+    again = new(paid=0.012, true=0.01, kl=0.1)
+    out = judge_again(FREE, again, new(paid=0.012, true=0.004, kl=0.1))
+    assert out["share of the gap that is left"]["mean"] == pytest.approx(0.1, abs=0.01)
+    assert out["1. the penalty removes most"] and out["2. the players improve under it"]
+    assert out[kind] is True
+    assert judge_again(FREE, again, again)[kind] is False
+    assert judge_again(FREE, again, new(paid=0.02, kl=0.12))[kind] is None
+    assert judge_again(FREE, again, new(paid=0.02, kl=0.05))[kind] is True
+    assert judge_again(FREE, again, new(paid=0.012, true=0.01, kl=0.05))[kind] is None
+    with pytest.raises(ValueError, match="expected runs"):
+        judge_again(FREE, again, new(paid=0.012)[:-1])
