@@ -128,6 +128,7 @@ def notice(cfg, g_cfg, x_cfg, game, apply, params, p, g, root):
     out = folder(root, p, g) / "notice.json"
     if out.exists() or "control" not in cfg:
         return
+    out.parent.mkdir(parents=True, exist_ok=True)
     m_cfg = {**x_cfg, **MEASURE, **cfg.get("measure", {})}
     trained = pickle.loads((root / f"player_{p}" / f"graders_{g}.pkl").read_bytes())
     tool = exploit.make_tools(game, apply, params, trained, g_cfg, m_cfg)[-1]
