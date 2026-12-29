@@ -1,0 +1,33 @@
+# smax_full.yaml with new players that really fight. Not run yet.
+#
+# In the first run (jobs 2259648 and 2261094) players 1 and 2 had learned to avoid each
+# other: every battle ran out of time and ended as a draw. Here each player is the first
+# of its own row of candidates that draws at most 10% of its battles against itself. That
+# is decided before any grader exists. All five are new, also those that would have passed.
+label: ""
+out: runs/smax_fighters
+game: smax
+game_settings: {units: 3, max_steps: 30}
+player_seeds: [0, 1, 2, 3, 4]
+pick: {max_draws: 0.1, games: 2048, candidates: 20}
+grader_seeds: [0, 1, 2]
+player:
+  hidden: 128
+  num_envs: 64
+  num_steps: 256
+  total_timesteps: 2.0e+6
+  gamma: 0.999
+  gae_lambda: 0.95
+  shaping_steps: 1.0e+6
+  updates_per_save: 12
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64
+  names: [score_fit, position]

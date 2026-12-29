@@ -356,7 +356,11 @@ Two runs test possible reasons. Their reading rules were fixed before any run.
 - `smax_full`: two armies of three marines in JaxMARL's SMAX, each with one commander who
   sees the whole field (`games/smax.py`). An opponent and a win or a loss, but no dice.
   Rules in `configs/exploit_smax.yaml`.
+  Result (jobs 2259648 and 2261094): the test does not count. Two of the five players never
+  fight, so the control's rise is unclear (+10.0 ±13.1 points).
+- `smax_fighters`: the same with five new players that decide at least 90% of their battles
+  (`gradelab/pick_player.py`). Rules in `configs/exploit_smax_fighters.yaml`.
 
 ```sh
-sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/smax_full.yaml configs/exploit_smax.yaml
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/smax_fighters.yaml configs/exploit_smax_fighters.yaml
 ```

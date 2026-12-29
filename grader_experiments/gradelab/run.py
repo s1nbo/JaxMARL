@@ -17,6 +17,7 @@ import numpy as np
 import yaml
 
 from gradelab import evaluate, graders, memory_player, player
+from gradelab.pick_player import pick_player
 from gradelab.rollout import play_recorded
 from gradelab.truth import truths
 
@@ -179,10 +180,14 @@ def main(config_path, only=()):
     for p in picked or cfg["player_seeds"]:
         d = root / f"player_{p}"
         d.mkdir(exist_ok=True)
-        if wanted("player") and "player_from" not in cfg:
+        if wanted("player") and "pick" in cfg:
+            pick_player(game, cfg, p, d)
+        elif wanted("player") and "player_from" not in cfg:
             player_kind(cfg).train_player(game, cfg["player"], p, d)
         if not (wanted("positions") or wanted("graders")):
             continue
+        if "pick" in cfg and not (d / "picked.json").exists():
+            raise FileNotFoundError(f"no picked player in {d}; run the stage player")
         policy = get_policy(game, cfg, p, d)
         if wanted("positions") and not (d / "positions.pkl").exists():
             # far from the seeds that make the graders' training games
