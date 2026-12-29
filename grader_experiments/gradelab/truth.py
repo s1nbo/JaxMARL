@@ -18,12 +18,12 @@ and the others remember the game as it would have looked with the redrawn cards.
 import jax
 import jax.numpy as jnp
 
-from gradelab.rollout import masked, play_out
+from gradelab.rollout import expected_outcome, masked, play_out
 
 
 def _finish(game, policy, key, worlds, player, mem=(), new=False):
     finals = play_out(game, policy, key, worlds, mem, new)
-    y = jax.vmap(game.outcome)(finals)[:, player]
+    y = jax.vmap(expected_outcome(game))(finals)[:, player]
     # variance of the mean, so evaluation can subtract the replay noise
     return y.mean(), y.var(ddof=1) / y.shape[0]
 

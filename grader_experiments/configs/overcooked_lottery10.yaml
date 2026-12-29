@@ -1,0 +1,36 @@
+# overcooked_seeds.yaml with one change: at the end of the game every soup pays 10 points
+# with chance 1/10 and nothing otherwise (gradelab/games/lottery.py). On average a soup is
+# still worth 1, so players, positions and true values are those of the plain game. Only
+# the outcomes that the grader learns from are noisier. Not run yet.
+#
+# Needs player.msgpack and positions.pkl of each player in runs/overcooked_full, linked
+# into this run's folders by hpc/lottery_inputs.sh.
+# How the result is read: exploit_overcooked_lottery10.yaml.
+label: ""
+out: runs/overcooked_lottery10
+game: overcooked
+lottery: 10
+game_settings: {layout: coord_ring, max_steps: 200}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+player:
+  hidden: 128
+  num_envs: 64
+  num_steps: 256
+  total_timesteps: 6.0e+6
+  gamma: 0.995
+  gae_lambda: 0.975
+  shaping_steps: 3.0e+6
+  stop_at_return: 2.5
+  updates_per_save: 4
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64
+  names: [position]

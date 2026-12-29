@@ -31,6 +31,15 @@ REPLAY_DEFAULTS = dict(
 
 
 def make_game(cfg):
+    game = make_plain_game(cfg)
+    if cfg.get("lottery"):
+        from gradelab.games.lottery import Lottery
+
+        return Lottery(game, cfg["lottery"])
+    return game
+
+
+def make_plain_game(cfg):
     if cfg["game"] == "hanabi":
         from gradelab.games.hanabi import HanabiGameAdapter
 
@@ -43,6 +52,10 @@ def make_game(cfg):
         from gradelab.games.overcooked import OvercookedGameAdapter
 
         return OvercookedGameAdapter(**cfg.get("game_settings", {}))
+    if cfg["game"] == "smax":
+        from gradelab.games.smax import SmaxGameAdapter
+
+        return SmaxGameAdapter(**cfg.get("game_settings", {}))
     raise ValueError(f"Unknown game {cfg['game']}")
 
 

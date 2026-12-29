@@ -72,6 +72,7 @@ def plot_report(result, path):
         ax.set_ylim(bottom=0)
         ax.grid(axis="y", alpha=0.25, linewidth=0.6)
     units = {"catan": "chance to win", "hanabi": "points", "overcooked": "soups"}
+    units["smax"] = units["catan"]
     unit = units[result["config"]["game"]]
     axes[0][0].set_ylabel(f"Grader error ({unit}, RMS)")
     first = result["summary"][0]

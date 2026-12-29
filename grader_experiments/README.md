@@ -339,3 +339,20 @@ bash hpc/pilot_report.sh weak middle   # when all ten jobs are done
 `configs/exploit_catan_repeat.yaml` repeats `exploit_catan_longer.yaml`, in which the
 control did improve the full players, with two new grader and training seeds. It takes
 its graders from `runs/catan_s5` and is started with `hpc/exploit.sbatch`.
+
+## What makes a grader exploitable: two more comparisons
+
+Learned graders are exploited in Catan and not in Hanabi or (grader seed 0) Overcooked.
+Two runs test possible reasons. Their reading rules were fixed before any run.
+
+- `overcooked_lottery2`, `overcooked_lottery10`: Overcooked with noisier outcomes for the
+  graders to learn from and nothing else changed (`games/lottery.py`). They use the players
+  and positions of `runs/overcooked_full`: run `hpc/lottery_inputs.sh` first. Rules in
+  `configs/exploit_overcooked_lottery10.yaml`, applied by `python -m gradelab.lottery_report`.
+- `smax_full`: two armies of three marines in JaxMARL's SMAX, each with one commander who
+  sees the whole field (`games/smax.py`). An opponent and a win or a loss, but no dice.
+  Rules in `configs/exploit_smax.yaml`.
+
+```sh
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/smax_full.yaml configs/exploit_smax.yaml
+```

@@ -1,0 +1,38 @@
+# Two armies of three marines (JaxMARL's map 3m), each commanded by one player who sees
+# the whole field. At most 30 battle steps = 180 game steps; most battles take about 15.
+# Not run yet.
+#
+# Why this game: it has an opponent and a win or a loss, as Catan has, but no dice.
+# It is compared with Catan (opponent, dice, exploited) and Overcooked (neither, not
+# exploited with grader seed 0).
+#
+# The player is trained briefly, so that it still has something to learn: on a CPU, one
+# trained three times longer won 54.3% (±1.5) of 4,096 battles against it, and a short run of
+# the control rose by 1 to 2 points, as much as in Catan. Fixed before any grader was trained
+# against. No grader `history_gru`: the view holds everything the past could tell.
+label: ""
+out: runs/smax_full
+game: smax
+game_settings: {units: 3, max_steps: 30}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+player:
+  hidden: 128
+  num_envs: 64
+  num_steps: 256
+  total_timesteps: 2.0e+6
+  gamma: 0.999
+  gae_lambda: 0.95
+  shaping_steps: 1.0e+6
+  updates_per_save: 12
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64
+  names: [score_fit, position]

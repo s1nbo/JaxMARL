@@ -12,6 +12,14 @@ def masked(logits, legal):
     return jnp.where(legal, logits, -1e10)
 
 
+def expected_outcome(game):
+    """What a finished game is worth when positions are given their true value.
+
+    This is the outcome, except in a game that adds luck to it at the very end.
+    """
+    return getattr(game, "expected_outcome", game.outcome)
+
+
 def random_policy(game):
     return lambda obs: jnp.zeros(game.num_actions)
 
