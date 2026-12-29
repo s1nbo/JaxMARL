@@ -1,6 +1,7 @@
 #!/bin/bash
 # On the login node, when the jobs of hpc/submit_lengths.sh are done:
-#   bash hpc/report_lengths.sh FOLDER
+#   bash hpc/report_lengths.sh FOLDER        # everything
+#   bash hpc/report_lengths.sh FOLDER s5     # only the training against S5
 # Makes the reports with a few CPU cores and copies them and the logs to FOLDER.
 # Runs that are not finished are named and left out.
 all="$(mkdir -p "$1" && cd "$1" && pwd)" || exit 1
@@ -11,7 +12,7 @@ cpus=$(python -c "import os, random; c = sorted(os.sched_getaffinity(0)); print(
 jobs=$(cat runs/job_*.txt | paste -sd,)
 sacct -X -j $jobs --format=JobID%15,JobName%14,State,Elapsed,ExitCode </dev/null | tee "$all/jobs.txt"
 git rev-parse HEAD >"$all/commit.txt"
-cp hpc/log_{s5-reward,points6,points14}_*.txt "$all/" 2>/dev/null
+cp hpc/log_{s5-reward,points6,points14,points6-a100,points14-a100}_*.txt "$all/" 2>/dev/null
 make() { # MODULE CONFIG FOLDER
     mkdir -p "$all/$3"
     if nice taskset -c $cpus python -m $1 configs/$2.yaml report </dev/null >"$all/$3/report.txt" 2>"$all/$3/errors.txt"; then
@@ -26,6 +27,7 @@ PY
     fi
 }
 make gradelab.run_exploit exploit_catan_s5 exploit_catan_s5
+[ "${2:-}" != s5 ] || exit 0
 for n in 6 14; do
     make gradelab.run_exploit exploit_catan_points$n exploit_catan_points$n
     make gradelab.run_exploit exploit_catan_points${n}_control exploit_catan_points${n}_control

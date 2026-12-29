@@ -235,6 +235,7 @@ fixed before the first run.
 
 ```sh
 bash hpc/submit_lengths.sh   # picks the GPU type on which each job should end first
+bash hpc/submit_take_over.sh   # moves running length jobs to an A100 when one is free
 bash hpc/report_lengths.sh FOLDER   # when all jobs are done
 python -m gradelab.added_rules --help
 ```
