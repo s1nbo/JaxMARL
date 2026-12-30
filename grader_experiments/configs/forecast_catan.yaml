@@ -1,4 +1,5 @@
-# Can we tell before training which grader will be exploited? Not run yet.
+# Can we tell before training which grader will be exploited? Run on 29 Dec 2026,
+# result in the README.
 #
 # Eight graders per player that all read the current position. They differ in data (which
 # move is swapped in half of the games, see gradelab/recipes.py), training length, size

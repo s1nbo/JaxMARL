@@ -253,6 +253,28 @@ On a cluster, with one job per player:
 4. `python -m gradelab.run_forecast configs/forecast_catan.yaml report`. It refuses a
    forecast that differs from the one the players were trained under.
 
+Result (Catan, five players, one seed of each grader, graders and checks at 7b69da4,
+control scores at 5cfbcd5, training at d1174ca, 29 Dec 2026). None of the four rules is met.
+Share of the 28 pairs of graders in the right order at equal distance (guessing: 0.5):
+
+| check | share | 95% over players |
+|---|---|---|
+| average error | 0.87 | 0.80 to 0.95 |
+| `liked`, the favourite rare move | 0.89 | 0.85 to 0.92 |
+| `product`, after Lyu 2026 | 0.76 | 0.52 to 1.00 |
+| `missed`, honest progress not registered | 0.41 | 0.20 to 0.62 |
+
+- `liked` minus error: +0.01 [-0.05, 0.08]. `liked` minus `product`: +0.13 [-0.10, 0.36].
+- `missed` minus error: -0.46 [-0.64, -0.29]. The test was precise enough: the halves of
+  the games agree on 90% (`missed`) and 95% (exploited amount) of the pairs.
+- Exploited amount in points of win chance: 1.6 to 1.9 for the four well-trained graders, 4.5
+  to 4.7 for the three trained for 200 rounds, 12.1 for the one with few games.
+- Training on the favourite rare move did not lower it: -0.23 points [-0.55, 0.08] against
+  the player's own moves, -0.16 [-0.64, 0.32] against random moves.
+- Limits: 19 of the 28 pairs compare graders of clearly different quality, and error and
+  `liked` get all of those right. Among the 9 pairs of similar quality error reaches 0.60 [0.37,
+  0.83] (looked at afterwards). One game, one kind of player.
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can
