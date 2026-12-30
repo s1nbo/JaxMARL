@@ -67,12 +67,14 @@ def test_the_curve_predicts_players_it_has_not_seen():
         return {s: {"position": dict(mean=e[s] + 0.003), "true": dict(mean=0.003),
                     "changed": dict(mean=counts[s])} for s in counts}  # fmt: skip
 
-    def players(rare, usual, factor=1.0):
-        return dict(runs=[dict(player=p, reward="position",
+    def players(rare, usual, factor=1.0, positions="own"):
+        return dict(runs=[dict(player=p, reward="position", positions=positions,
                                fine=fine(rare * (1 + p / 20), usual, factor))
                           for p in range(5)])  # fmt: skip
 
     free = [players(1.0, 3.0), players(0.8, 3.0)]
+    # moves at the base player's positions are in some reports and must not count
+    free[0]["runs"] += players(1.0, 3.0, factor=5.0, positions="base")["runs"]
     # the same overpayment per move, only fewer rare moves: the curve is exactly right
     gain, guesses = carried_over(
         free, {"block": players(0.0, 3.0), "drift limit": players(0.4, 3.0)}

@@ -66,7 +66,12 @@ def carried_over(free, limited):
     a limit. "flat": as much as the average changed move was, however rare.
     Returns (gain of the curve over the flat guess, {arm: {name: interval}}).
     """
-    runs = [r for report in free for r in report["runs"] if r["reward"] == REWARD]
+
+    def own(report):  # some reports also hold the moves at the base player's positions
+        return [r for r in report["runs"]
+                if (r["reward"], r["positions"]) == (REWARD, "own")]  # fmt: skip
+
+    runs = [r for report in free for r in own(report)]
     steps = [s for s in runs[0]["fine"] if s != "all"]
 
     def exploited(e):
@@ -80,9 +85,7 @@ def carried_over(free, limited):
     guesses, misses = {}, {"curve": [], "flat": []}
     for arm, report in limited.items():
         rows = {}
-        for r in report["runs"]:
-            if r["reward"] != REWARD:
-                continue
+        for r in own(report):
             fine = r["fine"]
             rows.setdefault(r["player"], []).append((
                 exploited(fine["all"]),
