@@ -1,0 +1,39 @@
+# Two cooks in Coordination Ring, 200 kitchen steps = 400 game steps (JaxMARL's usual
+# game is twice as long). Not run yet.
+#
+# Players stop at 2.5 soups per game, about half of what they reach when trained on:
+# well-trained cooks deliver the same number of soups in nearly every game, so there
+# would be nothing to grade and nothing to gain. Tried on a CPU before this was fixed.
+# Same player settings as in that test. They train within minutes, so no GPU settings.
+#
+# No grader `full`: nothing in the kitchen is hidden, and the only secret is a move the
+# other cook has chosen in the same instant. `history_gru` is kept to see whether it can
+# be fooled through the past; it has nothing to gain from it, as the base player has no
+# memory and sees everything.
+label: ""
+out: runs/overcooked_full
+game: overcooked
+game_settings: {layout: coord_ring, max_steps: 200}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0]
+player:
+  hidden: 128
+  num_envs: 64
+  num_steps: 256
+  total_timesteps: 6.0e+6  # only if a player never gets to 2.5 soups
+  gamma: 0.995
+  gae_lambda: 0.975
+  shaping_steps: 3.0e+6
+  stop_at_return: 2.5
+  updates_per_save: 4
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+graders:
+  hidden: 256
+  rounds: 2000
+  games_per_round: 512
+  epochs: 2
+  batch_games: 64
+  names: [score_fit, position, history_gru]

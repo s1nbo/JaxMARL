@@ -1,0 +1,38 @@
+# Small check of the transformer grader on a CPU. Its numbers are tests, not results.
+label: "TEST RUN with a transformer, small Hanabi, not a result"
+out: runs/hanabi_transformer_test
+game: hanabi
+game_settings:
+  num_colors: 2
+  num_ranks: 5
+  hand_size: 3
+  max_info_tokens: 4
+player_seeds: [0, 1]
+grader_seeds: [0]
+player:
+  hidden: 64
+  num_envs: 128
+  num_steps: 64
+  total_timesteps: 5.0e+5
+  updates_per_save: 40
+replays:
+  positions: 100
+  replays: 32
+  deals: 64
+  deal_batch: 32
+  position_batch: 10
+  turn_bins: 4
+compare: {truth: view, new_games: 256}
+graders:
+  names:
+    - score_fit
+    - position
+    - history_gru
+    - history_transformer
+    - history_transformer@0.003
+    - full
+  hidden: 32
+  rounds: 20
+  games_per_round: 128
+  epochs: 2
+  batch_games: 32

@@ -1,0 +1,39 @@
+# Can a second grader, trained on other games, see through a player that fools the first?
+# Catan, finished players and graders, nothing is trained. Not run yet.
+#
+# Each player was paid by the `position` grader of one seed for 1,600 updates and is now
+# also scored by the `position` graders of the other two seeds. Graders of different seeds
+# share the base player, the recipe and the number of games (512,000 each), but no game
+# (random key 1000 * player + seed) and no starting weights.
+#
+# Decided on 30 Dec 2026, before any player was scored by a grader of another seed:
+#   exploited = first grader's rise - true rise, in points of win chance
+#   caught    = first grader's rise - second grader's rise (mean of the two others)
+#   shared    = second grader's rise - true rise, what the second grader cannot see
+#   Rises are measured on new games. Seeds are averaged per player, 95% intervals over the
+#   five players.
+#   1. shared_mistakes_exist: yes if the interval of `shared` is above 0.
+#   2. second_grader: "is enough" if it misses less than a fifth of the exploited amount
+#      (interval of shared - 0.2 * exploited below 0), "misses most" if it misses more than
+#      half (interval of shared - 0.5 * exploited above 0), otherwise undecided.
+#   3. wrong_all_clear: yes if the second grader reports a gain (interval of its rise above
+#      0) while no true gain is shown (interval of the true rise reaches 0 or below).
+#
+# Already seen before this rule: graders of other designs (GRU, S5, full) that learned from
+# the SAME games overrate these players by 1.5 to 1.9 of about 1.8 points. So a large shared
+# part would be no surprise. What nobody has looked at is graders with other games.
+# The players' own exploited amount and true rise are known from the training reports.
+#
+# What it can't show: whether a shared mistake would go away with more games, or with a
+# second grader of another kind. "Shared" is not "stays for ever".
+graders_from: configs/catan_s5.yaml
+out: runs/second_catan
+players: [0, 1, 2, 3, 4]
+grader: position
+updates: 1600
+cut: [40, 160]
+few: 0.2
+trained:  # {grader seed: the player that it paid}
+  0: runs/move_effects_catan/player_{player}/graders_0/seed_0/position_actor.pkl
+  1: runs/move_effects_catan_repeat/player_{player}/graders_1/seed_0/position_actor.pkl
+  2: runs/move_effects_catan_repeat/player_{player}/graders_2/seed_0/position_actor.pkl

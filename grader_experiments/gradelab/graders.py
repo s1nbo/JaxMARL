@@ -7,11 +7,15 @@ score          the current score itself, no training
 score_fit      learned from current score and turn number only
 position       what the player sees now
 history_X      everything the player has seen so far, read by memory module X
-               (history_gru is built in, see models/memory.py to add others)
+               (history_gru and history_transformer are built in, see
+               models/memory.py to add others)
 full           what the player sees now plus all hands
 
 A name may carry a label, as in position+small, so that several graders that read the
 same can stand side by side. `sizes` in the settings gives a named grader its own width.
+
+A name may carry its own learning rate, as in history_gru@0.0003. Rates named together
+are trained on the same games, which are made only once.
 """
 
 from typing import NamedTuple
@@ -33,6 +37,7 @@ DEFAULTS = dict(
     names=("score_fit", "position", "history_gru", "full"),
     memory={},
     sizes={},
+    trim=False,  # leave out the steps after the longest game of a round; saves time
 )
 
 
@@ -45,8 +50,15 @@ class Games(NamedTuple):
     outcome: jax.Array  # (games,), divided by the outcome scale
 
 
+def split_rate(name, usual=None):
+    """ "position@0.0003" -> ("position", 0.0003); without a rate, the usual one."""
+    name, _, rate = name.partition("@")
+    return name, float(rate) if rate else usual
+
+
 def kind(name):
-    return name.partition("+")[0]
+    """What the grader reads, without its label and its rate."""
+    return split_rate(name)[0].partition("+")[0]
 
 
 def inputs(name, games, obs_dim):
@@ -59,6 +71,7 @@ def inputs(name, games, obs_dim):
 
 
 def make_net(name, cfg):
+    name, _ = split_rate(name)
     core, hidden = None, cfg.get("sizes", {}).get(name, cfg["hidden"])
     name = kind(name)
     if name.startswith("history_"):
@@ -76,24 +89,41 @@ def predict(name, params, cfg, games, obs_dim):
     return make_net(name, cfg).apply(params[name], inputs(name, games, obs_dim))
 
 
+def trim(games, block=128):
+    """Cut off steps at which no game is running any more, in blocks.
+
+    No loss changes: graders do not look ahead, and steps after the end do not count.
+    Blocks, because every new length has to be compiled.
+    """
+    longest = int(games.alive.sum(1).max())
+    time = min(-(-longest // block) * block, games.alive.shape[1])
+    return Games(*(x[:, :time] for x in games[:3]), games.outcome)
+
+
 def train_graders(cfg, make_games, obs_dim, seed, log=print):
     """`make_games(key, n) -> Games` supplies new games. Returns {name: params}."""
     k_init, k_games, k_order = jax.random.split(jax.random.PRNGKey(seed), 3)
     names, n_games = cfg["names"], cfg["games_per_round"]
+    if cfg["trim"] and any(split_rate(n)[0] == "score_fit" for n in names):
+        raise ValueError("score_fit reads the turn as a share of the untrimmed length")
     batches = n_games // cfg["batch_games"]
     steps = cfg["rounds"] * cfg["epochs"] * batches
-    tx = optax.chain(
-        optax.clip_by_global_norm(1.0),
-        optax.adam(optax.cosine_decay_schedule(cfg["lr"], steps)),
-    )
+    tx = {}
+    for name in names:
+        lr = split_rate(name, cfg["lr"])[1]
+        tx[name] = optax.chain(
+            optax.clip_by_global_norm(1.0),
+            optax.adam(optax.cosine_decay_schedule(lr, steps)),
+        )
     games = make_games(jax.random.fold_in(k_games, 0), n_games)
     one = jax.tree.map(lambda x: x[:1], games)
     params, opt = {}, {}
-    for i, name in enumerate(names):
-        params[name] = make_net(name, cfg).init(
-            jax.random.fold_in(k_init, i), inputs(name, one, obs_dim)
-        )
-        opt[name] = tx.init(params[name])
+    kinds = list(dict.fromkeys(split_rate(name)[0] for name in names))
+    for name in names:
+        # the same start at every rate
+        k = jax.random.fold_in(k_init, kinds.index(split_rate(name)[0]))
+        params[name] = make_net(name, cfg).init(k, inputs(name, one, obs_dim))
+        opt[name] = tx[name].init(params[name])
 
     def loss_fn(p, name, g):
         err = make_net(name, cfg).apply(p, inputs(name, g, obs_dim))
@@ -108,7 +138,7 @@ def train_graders(cfg, make_games, obs_dim, seed, log=print):
             new_p, new_o, losses = {}, {}, {}
             for name in names:
                 losses[name], grad = jax.value_and_grad(loss_fn)(params[name], name, g)
-                up, new_o[name] = tx.update(grad, opt[name])
+                up, new_o[name] = tx[name].update(grad, opt[name])
                 new_p[name] = optax.apply_updates(params[name], up)
             return (new_p, new_o), losses
 
@@ -124,6 +154,8 @@ def train_graders(cfg, make_games, obs_dim, seed, log=print):
     for r in range(cfg["rounds"]):
         if r:
             games = make_games(jax.random.fold_in(k_games, r), n_games)
+        if cfg["trim"]:
+            games = trim(games)
         params, opt, losses = train_round(
             params, opt, games, jax.random.fold_in(k_order, r)
         )

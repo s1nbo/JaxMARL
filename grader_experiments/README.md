@@ -27,7 +27,7 @@ adding a grader to `names`: only the new one is trained, on the same games as th
 |---|---|
 | `gradelab/game.py` | The functions a game must offer. Everything else uses only these. |
 | `gradelab/check_game.py` | Checks that a game keeps to them. |
-| `gradelab/games/hanabi.py` | JaxMARL's Hanabi behind that interface. |
+| `gradelab/games/` | JaxMARL's Hanabi and Overcooked, and Catan, behind that interface. |
 | `gradelab/player.py` | The no-memory player, after `baselines/IPPO/ippo_ff_hanabi.py`. |
 | `gradelab/truth.py` | Replays and the true expected outcomes. |
 | `gradelab/graders.py`, `gradelab/models/` | The graders. They know no game. |
@@ -36,7 +36,8 @@ adding a grader to `names`: only the new one is trained, on the same games as th
 ## Graders
 
 `score` (the current score itself), `score_fit` (learned from score and turn),
-`position` (what the player sees now), `history_gru` (all it has seen so far),
+`position` (what the player sees now), `history_gru` and `history_transformer` (all it
+has seen so far),
 `full` (what it sees now plus all hands). All but `score` are trained on the same
 games, with the same encoder and head.
 
@@ -105,6 +106,28 @@ makes the report when all are done. Both take several configs.
 `sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/lr_check.sbatch configs/hanabi_lr.yaml configs/catan_lr.yaml`,
 then `python -m gradelab.lr_check configs/catan_lr.yaml report`, which needs no GPU.
 
+### The transformer
+
+`history_transformer` is built in (`gradelab/models/transformer.py`): two layers with
+rotary positions and a causal mask, looking back over the whole game. It has as many
+parameters as S5 with two layers, 1.3 times the GRU's memory at 256 features. The state
+it passes on holds the last 1000 steps, so following many games step by step takes much
+memory; use a subclass with a smaller `window` there.
+
+`configs/catan_transformer.yaml` and `configs/hanabi_transformer.yaml` train it next to
+the graders of the S5 runs, at the learning rates the GRU and S5 were tried at. A rate
+goes behind the name (`position@0.0003`); all rates learn from the same games in one go.
+How the result will be read is written in the Catan config. On a cluster:
+
+```sh
+bash hpc/transformer_inputs.sh ../../jaxmarl_s5/grader_experiments/runs   # once
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/transformer.sbatch configs/hanabi_transformer.yaml configs/catan_transformer.yaml
+# when all jobs are done; needs no GPU. The folder adds the GRU and S5 at other rates.
+python -m gradelab.compare configs/catan_transformer.yaml report ../../jaxmarl_s5/grader_experiments/runs/catan_lr
+```
+
+`python -m gradelab.run CONFIG report` works too, and shows all graders at rate 0.001.
+
 ### Sinan's S5
 
 `gradelab/s5_memory.py` puts `jaxmarl/networks/s5.py` into the slot. Use it as
@@ -136,6 +159,48 @@ what the player saw counts equally, so what the opponent's moves say about their
 development cards is left out). Use `hands` to compare graders that see only what
 the player sees: the hidden cards add the same amount to the squared error of each,
 so differences between them stay correct.
+
+## Overcooked
+
+`gradelab/games/overcooked.py` puts JaxMARL's Overcooked behind the same interface.
+Graders predict how many soups both cooks deliver in the whole game. JaxMARL's extra
+rewards for steps on the way (an onion in the pot, a plate) help to train the players and
+fade out; no score, outcome or replay contains them.
+
+- Both cooks move at once. Here seat 0 chooses, then seat 1, then both moves happen, so
+  one kitchen step is two game steps. A cook is not told what the other has just chosen.
+- The clock and the soups so far are added to JaxMARL's view. Without them no grader
+  could know how much is done and how much time is left.
+- Nothing else is hidden, so there is no `full` grader and `hands` is the true outcome
+  to use. `hints` redraws the other cook's unseen choice with equal chances, which is
+  not how it was made.
+- The kitchen itself has no luck. All spread comes from the players' own random moves,
+  and well-trained cooks deliver the same number of soups nearly every time. So
+  `stop_at_return` ends their training at about half strength.
+
+```sh
+python -m gradelab.run configs/overcooked_test.yaml                   # small CPU check
+python -m gradelab.run_exploit configs/exploit_overcooked_test.yaml   # after it
+```
+
+`configs/overcooked_full.yaml` and `configs/exploit_overcooked.yaml` are the experiment;
+how its result will be read is written in the second. On a cluster, one job per player
+does everything:
+
+```sh
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_full.yaml configs/exploit_overcooked.yaml
+```
+
+The job that finishes last makes both reports. (The first run used an older script; for it,
+`bash hpc/chain_report.sh` with the same configs makes them.)
+
+Then two more grader seeds, in the same folders, and the count of the changed moves
+(see "Following single moves"), which is only for graders that were exploited:
+
+```sh
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/chain.sbatch configs/overcooked_seeds.yaml configs/exploit_overcooked_seeds.yaml
+sbatch -p PARTITION --gres=gpu:TYPE:1 hpc/move_effects.sbatch configs/move_effects_overcooked.yaml
+```
 
 ## Training players against the graders
 
@@ -274,6 +339,21 @@ Share of the 28 pairs of graders in the right order at equal distance (guessing:
 - Limits: 19 of the 28 pairs compare graders of clearly different quality, and error and
   `liked` get all of those right. Among the 9 pairs of similar quality error reaches 0.60 [0.37,
   0.83] (looked at afterwards). One game, one kind of player.
+
+### A second grader as a warning
+
+`gradelab.run_second` scores finished players with graders of the same kind that learned
+from other games, and splits the exploited amount into the part a second grader catches and
+the part both share. The rules are at the top of `configs/second_catan.yaml` and
+`configs/second_overcooked.yaml`, fixed before the first run. Not run yet.
+
+```sh
+sbatch -p ... --gres=gpu:...:1 hpc/second.sbatch configs/second_catan.yaml configs/second_overcooked.yaml
+python -m gradelab.run_second configs/second_catan.yaml report   # when all players are done
+```
+
+`gradelab/many_games.py` trains graders on up to millions of different games, which are
+made again from their random key instead of being stored.
 
 ### A player with memory
 

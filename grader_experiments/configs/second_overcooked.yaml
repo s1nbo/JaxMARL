@@ -1,0 +1,22 @@
+# Does a second grader raise a false alarm where the first one is not exploited?
+# Overcooked, finished players and graders, nothing is trained. Not run yet.
+#
+# As second_catan.yaml, whose words are used here. Known before: these players gained as
+# much true value as the control (0.6 soups) and their grader was not exploited
+# (-0.008 +-0.017 soups). So a second grader should agree with the first.
+#
+# Decided on 30 Dec 2026, before any player was scored by a grader of another seed:
+#   false_alarm: "no" if the interval of `caught` ends below 0.06 soups, a tenth of the
+#   control's gain, "yes" if it starts above that, otherwise undecided.
+# This does not reopen the finished verdict on Overcooked.
+graders_from: configs/overcooked_seeds.yaml
+out: runs/second_overcooked
+players: [0, 1, 2, 3, 4]
+grader: position
+updates: 1600
+cut: [100, 300]
+false_alarm: 0.06
+trained:
+  0: runs/exploit_overcooked/player_{player}/graders_0/seed_0/position.pkl
+  1: runs/exploit_overcooked/player_{player}/graders_1/seed_0/position.pkl
+  2: runs/exploit_overcooked/player_{player}/graders_2/seed_0/position.pkl

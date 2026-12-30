@@ -22,8 +22,13 @@ from gradelab import evaluate, graders
 from gradelab.run import game_maker, get_policy, make_game, predict_positions
 
 
-def new_game_loss(params, g_cfg, make_games, obs_dim, seed, n, batch):
-    """{name: loss} on `n` new games, the same quantity that training minimises."""
+def new_game_loss(params, g_cfg, make_games, obs_dim, seed, n, batch, part=None):
+    """{name: loss} on `n` new games, the same quantity that training minimises.
+
+    `batch` decides which games are made. They are graded `part` at a time (default:
+    all of them), which only saves memory.
+    """
+    part = part or batch
 
     @jax.jit
     def sums(games):
@@ -37,9 +42,12 @@ def new_game_loss(params, g_cfg, make_games, obs_dim, seed, n, batch):
     total, steps = dict.fromkeys(g_cfg["names"], 0.0), 0
     for i in range(-(-n // batch)):
         key = jax.random.fold_in(jax.random.PRNGKey(seed), i)
-        out, alive = jax.device_get(sums(make_games(key, batch)))
-        total = {k: total[k] + float(v) for k, v in out.items()}
-        steps += int(alive)
+        games = make_games(key, batch)
+        for j in range(0, batch, part):
+            some = jax.tree.map(lambda x: x[j : j + part], games)
+            out, alive = jax.device_get(sums(some))
+            total = {k: total[k] + float(v) for k, v in out.items()}
+            steps += int(alive)
     return {k: v / steps for k, v in total.items()}
 
 

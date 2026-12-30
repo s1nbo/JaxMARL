@@ -17,6 +17,8 @@ def test_loss_on_new_games_is_the_training_loss():
     params = {"position": graders.make_net("position", cfg).init(
         jax.random.PRNGKey(0), jax.numpy.ones((1, 5, 3)))}  # fmt: skip
     got = lr_check.new_game_loss(params, cfg, make_games, 3, 7, n=16, batch=8)
+    parts = lr_check.new_game_loss(params, cfg, make_games, 3, 7, n=16, batch=8, part=4)
+    assert parts["position"] == pytest.approx(got["position"], rel=1e-5)
     err = steps = 0
     for i in range(2):
         g = make_games(jax.random.fold_in(jax.random.PRNGKey(7), i), 8)
