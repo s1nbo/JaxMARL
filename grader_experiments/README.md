@@ -194,6 +194,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/block_moves.py` | Which moves carry what those limited players still exploit? |
 | `gradelab/move_effects.py`, `gradelab/run_move_effects.py` | Effects of single moves; command and report |
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
+| `gradelab/shared_moves.py` | At which moves does a second grader miss what the first overpays? |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
@@ -225,6 +226,19 @@ training: `bash hpc/submit_block_moves.sh`, rules in `configs/move_effects_catan
 
 Forbidding or punishing rare actions is known (Dai et al. 2025, arXiv 2503.18130). Here
 it tests the measurement below.
+
+### Where a second grader goes blind
+
+A second grader, trained on other games, misses most of what the first one overpays in
+Catan. Are those the rare moves? The finished players' changed moves are scored by the
+position graders of all three seeds. No training; the rule is in the config.
+
+```sh
+bash hpc/submit_shared_moves.sh   # cluster, one job per player
+python -m gradelab.shared_moves configs/shared_moves_catan.yaml report known=catan_report.json
+```
+
+`known` is the second-grader test's report on whole games. The split has to add up to it.
 
 ### Following single moves
 
