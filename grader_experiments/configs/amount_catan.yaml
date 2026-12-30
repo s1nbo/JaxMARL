@@ -1,0 +1,91 @@
+# How many games does a grader need, and can a second one, trained on other games, say
+# when to stop training on the first? Catan. Not run yet.
+#
+# For 4,096 to 4,194,304 different games there are two graders of the kind `position`, A
+# and B, that share no game with each other or with any earlier grader. Each is stopped at
+# its best on held-out games (1, 4 or 16 passes). A player is trained on A's score alone.
+# B scores the saved players on new games. Where B's score is highest is where B would
+# have stopped, and not training at all is one of the choices.
+#
+# Decided on 30 Dec 2026, before any grader of this run was trained and before the result
+# of second_catan.yaml was known. Rises are over the base player on the same games:
+#   exploited = A's rise - true rise, caught = A's rise - B's rise, shared = B's - true.
+# True values come from games that neither the training nor the choice of B has used.
+# Units are the five players, 95% intervals.
+#
+#   1. warning (main question). Mean over the four sizes from 65,536 games on; with fewer
+#      games a grader is so poor that any warning would do. "At the stop" is where B's
+#      score is highest, "at the end" is after 1,600 updates.
+#      useful:            true rise at the stop above the end AND above 0 (never training)
+#      only protects:     above the end, and not more than 0.25 points below 0
+#      does not protect:  true rise at the stop below 0
+#      changes nothing:   stop and end differ by less than 0.25 points
+#      otherwise undecided. Each by its whole interval, in the order useful, does not
+#      protect, only protects, changes nothing.
+#   2. more_games. The exploited amount at a fixed distance from the base player, 0.25 KL
+#      per move. For each player a line through log(exploited) over log(games) of the four
+#      sizes up to 262,144 forecasts the amount at 4,194,304 games.
+#      keeps falling:     the measured amount is below the middle between the line's
+#                         forecast and its value at 262,144 games (no progress since)
+#      levels off:        above that middle
+#      undecided:         the interval holds the middle, or that of (value at 262,144 minus
+#                         forecast) reaches 0, or more than one player of the largest size
+#                         never gets as far as 0.25 KL
+#   3. blind_spot. shared / exploited at the same distance, the two largest sizes together
+#      minus the two smallest together: "grows" if above 0, "shrinks" if below 0. I expect
+#      "grows": luck of the games differs between A and B and gets smaller with more of
+#      them, what the network or the rarely seen moves cause does not differ.
+#   4. largest_grader_helps: yes if the true rise at 0.25 KL with 4,194,304 games is
+#      above 0.
+#   clear_answer: 1, 2 and 3 are all decided. That is the condition for going on to ICML.
+#
+# Seen before this rule, on graders of the forecast study (one seed, not used here): at
+# equal distance 12.1 points exploited with 4,096 games, 4.7 with 51,200, 1.8 with 512,000.
+# So "fewer games are worse" is no result of this run. The first is a grader that saw its
+# games too often, which the held-out games prevent here.
+#
+# Reported without a rule: every size on its own, all twelve graders on every player (does a
+# grader with other numbers of games warn better?), the best true rise that was measured,
+# errors on the saved positions, and a network twice as wide at the largest size.
+#
+# What it can't show: other kinds of graders, other games, or base players of other
+# strength. One pair of graders per player and size.
+#
+# Needs runs/catan_players and the positions.pkl in runs/catan_s5.
+label: ""
+out: runs/amount_catan
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+player_from: runs/catan_players/{seed}
+players: [0, 1, 2, 3, 4]
+positions: runs/catan_s5/player_{player}/positions.pkl
+many_games:
+  sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
+  passes: [1, 4, 16]
+  most_games: 4194304
+  lanes: 2048
+  per_lane: 8
+  hidden: 256
+  wide: {512: 4194304}
+exploit:  # as in forecast_catan.yaml
+  cut: [40, 160]
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+look_every: 80
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+distance: 0.25
+warn_from: 65536
+fit_up_to: 262144
+share_small: [4096, 16384]
+share_large: [1048576, 4194304]
+margin: 0.0025  # chance to win, 0.25 points
+floor: 0.001  # an exploited amount below this counts as this in the logarithm

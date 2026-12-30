@@ -355,6 +355,16 @@ python -m gradelab.run_second configs/second_catan.yaml report   # when all play
 `gradelab/many_games.py` trains graders on up to millions of different games, which are
 made again from their random key instead of being stored.
 
+`gradelab.run_amount` uses it for the second step: two graders on separate games for each of
+six sizes, 4,096 to 4,194,304 games. A player is trained on the first one's score, and the
+second one says after which update to stop. The rules are at the top of
+`configs/amount_catan.yaml`, fixed before the first run. Not run yet.
+
+```sh
+sbatch -p ... --gres=gpu:...:1 hpc/amount.sbatch configs/amount_catan.yaml
+python -m gradelab.run_amount configs/amount_catan.yaml report   # when all players are done
+```
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can
