@@ -29,8 +29,10 @@
 #                      than half of their true rise, "no" if less (mean over the B graders
 #                      from 65,536 games on).
 #      useful:         protects and lets_go_on are both yes
-#      only protects:  protects and sees_progress are yes, but there was no gain to keep
-#      does not work:  one of the three is no
+#      does not work:  protects or lets_go_on is no
+#      If protects is yes and there was no gain to keep, sees_progress names the answer:
+#      "protects and sees progress" if yes, "protects, but hardly sees progress" if no.
+#      Such a B stops harm, but would probably also stop good training early.
 #      otherwise undecided.
 #   2. more_games. The exploited amount at a fixed distance from the base player, 0.25 KL
 #      per move. For each player a line through log(exploited) over log(games) of the four
@@ -61,12 +63,17 @@
 #     45 older runs with 512,000 games the true rise is never clearly above 0, so "useful"
 #     was out of reach and "undecided" likely. Now harm and gain are asked about where each
 #     can occur, and in shares instead of a fixed margin.
+#   - In a second review: sees_progress names the answer and can't overrule the other two.
+#     It was known to be "no" for older graders, however well B protects.
 #   - "levels off" is now called what it shows: "falls less than forecast".
 #
 # Seen before these rules, on older graders (not used here): at equal distance 12.1 points
 # exploited with 4,096 games, 4.7 with 51,200, 1.8 with 512,000. True rise at the end about
-# -15, -3 and 0 points. Older graders register the rise of the players under `control` as
-# positive. So harm at the smaller sizes and sees_progress are expected, not findings.
+# -15, -3 and 0 points. So harm at the smaller sizes is expected.
+# The players under `control` were scored before, too (stage `notice` of the forecast
+# study): the four graders with 512,000 games register 0.35 points [-0.15, 0.84] of their
+# true 2.00. So "no" for sees_progress is expected and no finding of this run. Open is the
+# largest size, which is shown on its own.
 #
 # Reported without a rule: every size on its own, all twelve graders on every player (does a
 # grader with other numbers of games warn better?), the best true rise that was measured,

@@ -10,13 +10,13 @@
 #   warning, with its three parts, as in amount_catan.yaml. Harm is looked for with 1,024
 #     and 4,096 games: whether there is any is open. Gain is looked for with 262,144 games,
 #     where it is likely: graders with a million games made players better by 0.6 soups.
-#   One more answer here: if there is nothing to protect from, and lets_go_on and
-#     sees_progress are yes, warning is "no false alarm".
+#   One more answer here: if there is nothing to protect from and lets_go_on is yes,
+#     warning is "no false alarm".
 # These are the only rules here. The other answers of the Catan run need an exploited amount
 # to be split, which may not exist here, so they are only described.
 #
 # "A second grader tells when to stop" is claimed for both games only if `warning` is
-# "useful" in both. "Only protects" in Catan with "no false alarm" here is claimed as just
+# "useful" in both. One of the two "protects" answers in Catan with "no false alarm" here is claimed as just
 # that: it stops harm in one game and does not get in the way in the other.
 #
 # Needs runs/overcooked_full (players and positions of overcooked_seeds.yaml) and

@@ -30,14 +30,19 @@ def test_the_warning():
         ("useful", {}),
         ("does not work", dict(saved_minus_half=no)),
         ("does not work", dict(kept_minus_half=no)),
-        ("does not work", dict(seen_minus_half=no)),
+        ("useful", dict(seen_minus_half=no)),
         ("undecided", dict(saved_minus_half=open_)),
         ("undecided", dict(kept_minus_half=open_)),
-        # nothing to gain: then always saying stop would do, unless it sees progress
-        ("only protects", dict(end_where_gain=open_, kept_minus_half=no)),
+        # nothing to gain: then always saying stop would protect as well
+        ("protects and sees progress", dict(end_where_gain=open_, kept_minus_half=no)),
+        (
+            "protects, but hardly sees progress",
+            dict(end_where_gain=open_, seen_minus_half=no),
+        ),
         ("undecided", dict(end_where_gain=open_, seen_minus_half=open_)),
         # no harm shown: then the first question is empty
         ("no false alarm", dict(end_where_harm=open_, saved_minus_half=no)),
+        ("does not work", dict(end_where_harm=open_, kept_minus_half=no)),
         ("undecided", dict(end_where_harm=open_, end_where_gain=open_)),
     ]:
         x = answers(**changed)

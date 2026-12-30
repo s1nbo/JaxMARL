@@ -255,13 +255,17 @@ def judge(cfg, x, reached):
     if x["end_where_gain"]["low"] > 0:
         lets_go_on = more_than_half(x["kept_minus_half"])
     sees = more_than_half(x["seen_minus_half"])
-    if protects == "no" or sees == "no" or lets_go_on == "no":
+    if "no" in (protects, lets_go_on):
         warning = "does not work"
     elif protects == "yes" and lets_go_on == "yes":
         warning = "useful"
-    elif protects == "yes" and sees == "yes" and lets_go_on == "no gain shown":
-        warning = "only protects"
-    elif protects == "nothing to protect from" and lets_go_on == sees == "yes":
+    elif protects == "yes" and lets_go_on == "no gain shown" and sees != "undecided":
+        warning = (
+            "protects and sees progress"
+            if sees == "yes"
+            else "protects, but hardly sees progress"
+        )
+    elif protects == "nothing to protect from" and lets_go_on == "yes":
         warning = "no false alarm"
     else:
         warning = "undecided"
@@ -363,6 +367,7 @@ def report(cfg):
         kept_minus_half=stop_gain - end_gain / 2,
         control_true=control,
         control_seen_by_b=b_sees,
+        control_seen_by_largest_b=np.array([c["b"][:, -1].mean() for c in seen]),
         seen_minus_half=b_sees - control / 2,
         slope=slope,
         forecast=forecast,
