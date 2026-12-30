@@ -345,7 +345,20 @@ Share of the 28 pairs of graders in the right order at equal distance (guessing:
 `gradelab.run_second` scores finished players with graders of the same kind that learned
 from other games, and splits the exploited amount into the part a second grader catches and
 the part both share. The rules are at the top of `configs/second_catan.yaml` and
-`configs/second_overcooked.yaml`, fixed before the first run. Not run yet.
+`configs/second_overcooked.yaml`, fixed before the first run.
+
+Result (job 2265737 at 9e78efa, 30 Dec 2026, five players, three grader seeds each, 32,768
+games per player; change after 1,600 updates, 95% intervals over the players):
+
+| | paid grader | second grader | true value | exploited | caught | shared |
+|---|---|---|---|---|---|---|
+| Catan, points of win chance | +1.76 [1.31, 2.21] | +1.41 [0.98, 1.84] | -0.14 [-0.49, 0.20] | 1.91 [1.63, 2.18] | 0.35 [0.31, 0.39] | 1.55 [1.31, 1.80] |
+| Overcooked, soups | +0.600 [0.481, 0.718] | +0.599 [0.481, 0.718] | +0.610 [0.479, 0.742] | -0.010 [-0.025, 0.004] | 0.000 [-0.000, 0.001] | -0.011 [-0.025, 0.004] |
+
+By the rules: in Catan the second grader misses most of the exploited amount (82%), though it
+shares neither games nor starting weights with the first, and it reports a gain where none is
+shown. In Overcooked, where nothing is exploited, it raises no false alarm. It covers one
+kind of grader (`position`) with 512,000 games.
 
 ```sh
 sbatch -p ... --gres=gpu:...:1 hpc/second.sbatch configs/second_catan.yaml configs/second_overcooked.yaml

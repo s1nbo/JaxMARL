@@ -1,5 +1,6 @@
 # Can a second grader, trained on other games, see through a player that fools the first?
-# Catan, finished players and graders, nothing is trained. Not run yet.
+# Catan, finished players and graders, nothing is trained. Run on 30 Dec 2026, result in
+# the README.
 #
 # Each player was paid by the `position` grader of one seed for 1,600 updates and is now
 # also scored by the `position` graders of the other two seeds. Graders of different seeds

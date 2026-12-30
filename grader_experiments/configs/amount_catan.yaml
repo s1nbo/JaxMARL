@@ -75,6 +75,11 @@
 # true 2.00. So "no" for sees_progress is expected and no finding of this run. Open is the
 # largest size, which is shown on its own.
 #
+# Read on 30 Dec 2026, after these rules and before this run started: second_catan.yaml. A
+# second grader with 512,000 other games misses 82% of the exploited amount and reports a
+# gain where there is none. No rule was changed because of it, only `lanes` was halved to
+# save memory (timing job). So protects "no" and little for B to catch are now likely.
+#
 # Reported without a rule: every size on its own, all twelve graders on every player (does a
 # grader with other numbers of games warn better?), the best true rise that was measured,
 # errors on the saved positions, and a network twice as wide at the largest size.
@@ -95,7 +100,7 @@ many_games:
   sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
   passes: [1, 4, 16, 64]
   most_games: 4194304
-  lanes: 2048
+  lanes: 1024  # 2048 needed 37.5 of 40 GB
   per_lane: 8
   batch_lanes: 4  # 32 games
   hidden: 256

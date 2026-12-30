@@ -1,5 +1,6 @@
 # Does a second grader raise a false alarm where the first one is not exploited?
-# Overcooked, finished players and graders, nothing is trained. Not run yet.
+# Overcooked, finished players and graders, nothing is trained. Run on 30 Dec 2026, result
+# in the README.
 #
 # As second_catan.yaml, whose words are used here. Known before: these players gained as
 # much true value as the control (0.6 soups) and their grader was not exploited
