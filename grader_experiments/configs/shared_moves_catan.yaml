@@ -1,0 +1,66 @@
+# Where does a second grader go blind: at moves that the original player almost never
+# makes, or at the others? Catan, finished players and graders, nothing is trained.
+#
+# Follows the changed moves of players that were paid by the `position` grader of one seed
+# and scores both branches of every move with the `position` graders of all three seeds.
+# Graders of different seeds share the original player, the recipe and the number of games
+# (512,000 each), but no game and no starting weights.
+#   exploited = effect on the first (paid) grader's score - effect on the true value
+#   caught    = first - second (mean of the two graders that did not pay)
+#   shared    = second - true, what the second grader cannot see
+# All in points of win chance, summed over the changed moves of a game, at the player's own
+# positions. "Rare" moves are those below 0.1% under the original player, as in every
+# earlier count ("never" in the reports).
+#
+# Known before this rule was written (30 Dec 2026):
+#   - Whole games (second_catan.yaml of the branch claude/project-thread-m248np, 7defc0a):
+#     exploited 1.91 [1.63, 2.18], caught 0.35 [0.31, 0.39], shared 1.55 [1.31, 1.80]. So
+#     the second grader misses 82%.
+#   - Rare moves carry 53% of the exploited amount, 0.94 of 1.76 points (three seeds, the
+#     same players). Per move the paid grader overpays them by 1.03, random rare moves at
+#     the original player's positions by 0.33.
+#   - NOT known, and not looked at: any split of caught and shared.
+#   What follows by arithmetic, so it is no finding: even if the second grader caught
+#   nothing at all in other moves, it would still miss about 0.6 of the 0.94 points in rare
+#   moves. "It misses most of the rare moves' part, too" is therefore no question here. The
+#   split is open: the rare moves' share of the shared part can be 38% to 61%, that of the
+#   caught part 0% to 100%.
+#
+# Decided before the run. Per player, the three seeds are added up first. Then
+#   d = rare moves' share of the shared part - rare moves' share of the caught part.
+# 95% interval of d over the five players:
+#   where_blind:
+#     "more at rare moves"   if the interval is above 0
+#     "more at other moves"  if it is below 0
+#     "no difference"        if it holds 0 and lies inside -0.10 to 0.10
+#     "undecided"            otherwise
+#   The paper gives rarity as a reason why a second grader misses the mistakes only if the
+#   answer is "more at rare moves" AND the mean of d is at least 0.10. "More at other
+#   moves" or "no difference" means that rarity does not explain it, and the paper says so.
+#   "Undecided" is reported as undecided. No more games are added to settle it.
+# First check: caught and shared over all moves must agree with the whole games above
+# (`known=`), each within four standard errors in every run. If not, nothing is read.
+#
+# Reported without a rule: both parts per changed move and in finer steps of rarity, and
+# what the second grader overpays per rare move next to the 0.33 of random rare moves.
+# What it can't show: a cause. All graders here have the same design and size, and the same
+# five players were counted before, so the exploited part is no new evidence.
+#
+#   python -m gradelab.shared_moves configs/shared_moves_catan.yaml player=0  # one job each
+#   python -m gradelab.shared_moves configs/shared_moves_catan.yaml report known=FILE
+graders_from: configs/catan_s5.yaml
+out: runs/shared_moves_catan
+players: [0, 1, 2, 3, 4]
+grader: position
+updates: 1600
+cut: [40, 160]
+margin: 0.10
+trained:  # {grader seed: the player that it paid}
+  0: runs/move_effects_catan/player_{player}/graders_0/seed_0/position_actor.pkl
+  1: runs/move_effects_catan_repeat/player_{player}/graders_1/seed_0/position_actor.pkl
+  2: runs/move_effects_catan_repeat/player_{player}/graders_2/seed_0/position_actor.pkl
+moves:  # as in move_effects_catan_block.yaml, four times as many as in the first counts
+  batches: 240
+  decisions: 2048
+  replays: 2
+  games: 512

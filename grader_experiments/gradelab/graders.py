@@ -9,6 +9,9 @@ position       what the player sees now
 history_X      everything the player has seen so far, read by memory module X
                (history_gru is built in, see models/memory.py to add others)
 full           what the player sees now plus all hands
+
+A name may carry a label, as in position+1, so that several graders that read the same
+can stand side by side.
 """
 
 from typing import NamedTuple
@@ -41,7 +44,13 @@ class Games(NamedTuple):
     outcome: jax.Array  # (games,), divided by the outcome scale
 
 
+def kind(name):
+    """What the grader reads, without its label."""
+    return name.partition("+")[0]
+
+
 def inputs(name, games, obs_dim):
+    name = kind(name)
     if name == "score_fit":
         time = jnp.arange(games.score.shape[1]) / games.score.shape[1]
         return jnp.stack([games.score, jnp.broadcast_to(time, games.score.shape)], -1)
@@ -50,7 +59,7 @@ def inputs(name, games, obs_dim):
 
 
 def make_net(name, cfg):
-    core = None
+    core, name = None, kind(name)
     if name.startswith("history_"):
         paths = {**memory.BUILT_IN, **cfg["memory"]}
         core = memory.load(paths[name.removeprefix("history_")])

@@ -93,9 +93,9 @@ def make_batch(
     def no_memory(rows):
         paths = {**memory.BUILT_IN, **g_cfg["memory"]}
         return {
-            name: memory.load(paths[name.removeprefix("history_")]).initialize_carry(
-                rows, g_cfg["hidden"]
-            )
+            name: memory.load(
+                paths[graders.kind(name).removeprefix("history_")]
+            ).initialize_carry(rows, g_cfg["hidden"])
             for name in with_memory
         }
 
@@ -127,7 +127,7 @@ def make_batch(
         out = {"score": score}
         for name in names:
             if name not in with_memory:
-                x = seen[name][:, None]
+                x = seen[graders.kind(name)][:, None]
                 out[name] = nets[name].apply(grader_params[name], x)[:, 0]
         return out
 
