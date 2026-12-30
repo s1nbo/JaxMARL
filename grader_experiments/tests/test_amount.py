@@ -1,11 +1,13 @@
 import json
 import pickle
 
+import jax
 import numpy as np
 import pytest
 import yaml
 from gradelab import many_games, run, run_amount
 from gradelab.player import train_player
+from gradelab.run_exploit import load_base
 from test_exploit import SMALL
 
 
@@ -13,39 +15,57 @@ def between(low, high):
     return dict(mean=(low + high) / 2, low=low, high=high)
 
 
-CFG = dict(margin=0.25)
-
-
 def answers(reached=True, **changed):
-    x = dict(stop_minus_end=(1, 2), true_at_stop=(0.1, 1), flat_minus_line=(1, 2),
+    x = dict(end_where_harm=(-3, -1), saved_minus_half=(1, 2), end_where_gain=(1, 2),
+             kept_minus_half=(0.1, 1), seen_minus_half=(0.1, 1), flat_minus_line=(1, 2),
              largest_minus_middle=(-1, -0.1), share_large_minus_small=(0.1, 0.5),
              true_at_largest=(-1, 1))  # fmt: skip
     x = {k: between(*v) for k, v in {**x, **changed}.items()}
-    return run_amount.judge(CFG, x, reached)
+    return run_amount.judge({}, x, reached)
 
 
-def test_the_rules():
-    assert answers() == dict(warning="useful", more_games="keeps falling",
-        blind_spot="grows", largest_grader_helps="not shown", clear_answer="yes")  # fmt: skip
-    for want, stop_minus_end, true_at_stop in [
-        ("only protects", (1, 2), (-0.2, 1)),
-        ("undecided", (1, 2), (-0.3, 1)),
-        ("does not protect", (1, 2), (-2, -1)),
-        ("does not protect", (-0.1, 0.1), (-0.2, -0.1)),
-        ("changes nothing", (-0.1, 0.2), (-0.1, 1)),
-        ("undecided", (-0.1, 0.3), (0.1, 1)),
+def test_the_warning():
+    yes, no, open_ = (0.1, 1), (-1, -0.1), (-1, 1)
+    for want, changed in [
+        ("useful", {}),
+        ("does not work", dict(saved_minus_half=no)),
+        ("does not work", dict(kept_minus_half=no)),
+        ("does not work", dict(seen_minus_half=no)),
+        ("undecided", dict(saved_minus_half=open_)),
+        ("undecided", dict(kept_minus_half=open_)),
+        # nothing to gain: then always saying stop would do, unless it sees progress
+        ("only protects", dict(end_where_gain=open_, kept_minus_half=no)),
+        ("undecided", dict(end_where_gain=open_, seen_minus_half=open_)),
+        # no harm shown: then the first question is empty
+        ("no false alarm", dict(end_where_harm=open_, saved_minus_half=no)),
+        ("undecided", dict(end_where_harm=open_, end_where_gain=open_)),
     ]:
-        x = answers(stop_minus_end=stop_minus_end, true_at_stop=true_at_stop)
-        assert x["warning"] == want
+        x = answers(**changed)
+        assert x["warning"] == want, changed
         assert x["clear_answer"] == ("no" if want == "undecided" else "yes")
-    assert answers(largest_minus_middle=(0.1, 1))["more_games"] == "levels off"
+    assert answers(saved_minus_half=yes)["protects"] == "yes"
+
+
+def test_the_other_rules():
+    x = answers()
+    assert (x["more_games"], x["blind_spot"]) == ("keeps falling", "grows")
+    assert x["largest_grader_helps"] == "not shown"
+    assert answers(true_at_largest=(0.1, 1))["largest_grader_helps"] == "yes"
+    less = answers(largest_minus_middle=(0.1, 1))
+    assert less["more_games"] == "falls less than forecast"
     assert answers(largest_minus_middle=(-1, 1))["more_games"] == "undecided"
     # line and "no progress" can't be told apart, or the players did not get far enough
     assert answers(flat_minus_line=(-0.1, 1))["more_games"] == "undecided"
     assert answers(reached=False)["more_games"] == "undecided"
     assert answers(share_large_minus_small=(-2, -1))["blind_spot"] == "shrinks"
     assert answers(share_large_minus_small=(-1, 1))["clear_answer"] == "no"
-    assert answers(true_at_largest=(0.1, 1))["largest_grader_helps"] == "yes"
+
+
+def test_the_steps_do_not_grow_with_the_games_where_the_line_is_judged():
+    cfg = yaml.safe_load(open("configs/amount_catan.yaml"))
+    plan = many_games.plan(run_amount.settings(cfg)[0])
+    most = {n: max(n * p for m, p in plan if m == n) for n, _ in plan}
+    assert {most[n] for n in most if n >= 65536} == {4194304}
 
 
 @pytest.mark.parametrize("game", ["catan", "overcooked"])
@@ -54,7 +74,8 @@ def test_the_configs_name_sizes_that_exist(game):
     m_cfg, x_cfg, g_cfg = run_amount.settings(cfg)
     sizes = m_cfg["sizes"]
     assert set(n for n, _ in many_games.plan(m_cfg)) == set(sizes)
-    assert {cfg["warn_from"], cfg["fit_up_to"]} <= set(sizes)
+    asked = {cfg["control_from"], cfg["fit_up_to"], *cfg["harm_at"], *cfg["gain_at"]}
+    assert asked <= set(sizes) and max(cfg["harm_at"]) < min(cfg["gain_at"])
     assert cfg["share_small"] + sizes[2:4] + cfg["share_large"] == sizes
     assert x_cfg["rewards"] == g_cfg["names"][:6] and len(g_cfg["names"]) == 12
 
@@ -115,12 +136,19 @@ def finished(tmp_path_factory):
         exploit=dict(cut=[4, 9], updates=4, games=8, minibatches=2, critic_warmup=0,
                      eval_every=1, eval_games=16, eval_batch=8, eval_replays=1, lr=0.01),
         look_every=2, measure=dict(eval_games=32, eval_batch=16, eval_replays=1),
-        distance=1.0e-4, warn_from=16, fit_up_to=16, share_small=[8], share_large=[32],
-        margin=0.0025, floor=0.001,
+        distance=1.0e-4, fit_up_to=16, share_small=[8], share_large=[32], floor=0.001,
+        harm_at=[8, 16], gain_at=[32], control_from=16,
+        control=[str(tmp / f"honest_{i}_{{player}}.pkl") for i in range(2)],
     )  # fmt: skip
     path = tmp / "amount.yaml"
     path.write_text(yaml.safe_dump(cfg))
     for p in range(2):
+        _, params = load_base(game, cfg, p, tmp / f"base_{p}")
+        for i in range(2):  # control 0 is the base player itself
+            moved = jax.tree.map(lambda x, i=i: np.asarray(x) * (1 + 3 * i), params)
+            (tmp / f"honest_{i}_{p}.pkl").write_bytes(
+                pickle.dumps(dict(done=4, actor=moved))
+            )
         run_amount.main(str(path), [f"player={p}"])
     return tmp, cfg
 
@@ -143,7 +171,20 @@ def test_from_games_to_the_report(finished):
     # B looks on without knowing the true value
     assert set(looks[8][2]["rise"]) == names and not any(looks[8][0]["rise"].values())
     measured = pickle.loads((here / "measured.pkl").read_bytes())
-    assert set(measured[8]["players"][4]["rise"]) == names | {"true"}
+    assert set(measured["sizes"][8]["players"][4]["rise"]) == names | {"true"}
+    same, other = measured["control"]
+    assert not any(same["rise"].values()) and any(other["rise"].values())
+    seen = saved["summary"]["control_seen_by_b"]["mean"]
+    rises = [
+        pickle.loads((tmp / "out" / f"player_{p}" / "measured.pkl").read_bytes())
+        for p in range(2)
+    ]
+    want = np.mean([c["rise"][f"position+b{n}"] for m in rises for c in m["control"]
+                    for n in (16, 32)])  # fmt: skip
+    assert seen == pytest.approx(want * run.make_game(cfg).outcome_scale, abs=1e-6)
+    x = saved["summary"]
+    half = x["stop_where_gain"]["mean"] - x["end_where_gain"]["mean"] / 2
+    assert x["kept_minus_half"]["mean"] == pytest.approx(half)
     errors = pickle.loads((here / "errors.pkl").read_bytes())["held_out"]
     assert ("a", 32, 1, 12) in errors and ("b", 32, 1, 12) not in errors
 

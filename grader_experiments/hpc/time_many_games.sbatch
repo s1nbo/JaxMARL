@@ -11,4 +11,4 @@ source "../../${VENV:-venv-catan}/bin/activate"
 export PYTHONPATH="$(cd .. && pwd)"  # the code next to this script, not another clone
 nvidia-smi
 git rev-parse HEAD
-python -u -m gradelab.time_many_games configs/catan_s5.yaml 1024x8 2048x8 4096x4
+python -u -m gradelab.time_many_games configs/catan_s5.yaml 2048x8/4 2048x8/16 1024x8/4

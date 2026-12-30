@@ -12,7 +12,8 @@ train     one player per size, paid by A, saved every `eval_every` updates
 looks     all graders score saved players on new games, without the true value. The one
           with B's highest score is where B would have stopped the training
 measure   true value and scores on further games: where B stops, at the end, and at a
-          fixed distance from the base player (KL per move, between its two neighbours)
+          fixed distance from the base player (KL per move, between its two neighbours).
+          Also finished players that were paid the true value: does B see their progress?
 report    needs all players; the rules are at the top of the config
 """
 
@@ -31,6 +32,7 @@ import yaml
 from gradelab import evaluate, exploit, graders, many_games, run
 from gradelab.run_exploit import load_base
 from gradelab.run_forecast import interval, position_errors, show, write_pickle
+from gradelab.run_second import actor_of
 
 STAGES = ("graders", "train", "looks", "measure")
 WAYS = ("fixed", "end", "stop")
@@ -154,7 +156,12 @@ def measure(cfg, m_cfg, x_cfg, tool, base_params, p, here):
         out[n] = dict(near=near, stop=stop, end=x_cfg["updates"], players=got,
                       curve=rows)  # fmt: skip
         show(player=p, size=n, measured=sorted(got))
-    return out
+    honest = []
+    for path in cfg["control"]:
+        actor = actor_of(path.format(player=p), x_cfg["updates"])
+        actor = jax.tree.map(jnp.asarray, actor)
+        honest.append(summary(tool(actor, seed), before))
+    return dict(sizes=out, control=honest)
 
 
 def one_player(cfg, p, only):
@@ -234,44 +241,76 @@ def line(sizes, exploited, fit_up_to, floor):
     return slope, *(float(np.exp(start + slope * x[i])) for i in (small.sum() - 1, -1))
 
 
+def more_than_half(x):
+    """x: interval of (what is asked about - half of the whole)"""
+    return "yes" if x["low"] > 0 else "no" if x["high"] < 0 else "undecided"
+
+
 def judge(cfg, x, reached):
     """The answers, by the rules at the top of the config."""
-    m = cfg["margin"]
-    gain, true = x["stop_minus_end"], x["true_at_stop"]
-    if gain["low"] > 0 and true["low"] > 0:
+    protects = "nothing to protect from"
+    if x["end_where_harm"]["high"] < 0:
+        protects = more_than_half(x["saved_minus_half"])
+    lets_go_on = "no gain shown"
+    if x["end_where_gain"]["low"] > 0:
+        lets_go_on = more_than_half(x["kept_minus_half"])
+    sees = more_than_half(x["seen_minus_half"])
+    if protects == "no" or sees == "no" or lets_go_on == "no":
+        warning = "does not work"
+    elif protects == "yes" and lets_go_on == "yes":
         warning = "useful"
-    elif true["high"] < 0:
-        warning = "does not protect"
-    elif gain["low"] > 0 and true["low"] > -m:
+    elif protects == "yes" and sees == "yes" and lets_go_on == "no gain shown":
         warning = "only protects"
-    elif -m < gain["low"] and gain["high"] < m:
-        warning = "changes nothing"
+    elif protects == "nothing to protect from" and lets_go_on == sees == "yes":
+        warning = "no false alarm"
     else:
         warning = "undecided"
     data = "undecided"
     if reached and x["flat_minus_line"]["low"] > 0:
         mid = x["largest_minus_middle"]
         data = "keeps falling" if mid["high"] < 0 else \
-            "levels off" if mid["low"] > 0 else "undecided"  # fmt: skip
+            "falls less than forecast" if mid["low"] > 0 else "undecided"  # fmt: skip
     share = x["share_large_minus_small"]
     blind = "grows" if share["low"] > 0 else \
         "shrinks" if share["high"] < 0 else "undecided"  # fmt: skip
     helps = "yes" if x["true_at_largest"]["low"] > 0 else "not shown"
-    clear = warning != "undecided" and "undecided" not in (data, blind)
-    return dict(warning=warning, more_games=data, blind_spot=blind,
+    clear = "undecided" not in (warning, data, blind)
+    return dict(protects=protects, lets_go_on=lets_go_on, sees_progress=sees,
+                warning=warning, more_games=data, blind_spot=blind,
                 largest_grader_helps=helps, clear_answer="yes" if clear else "no")  # fmt: skip
+
+
+def budget_binds(m_cfg, errors):
+    """{size: do the most passes give the lowest held-out error, mean over all graders?}"""
+    out = {}
+    for n in m_cfg["sizes"]:
+        tried = [q for m, q in many_games.plan(m_cfg) if m == n]
+        mean = {
+            q: np.mean([e["held_out"][r, n, q, m_cfg["hidden"]]
+                        for e in errors.values() for r in m_cfg["rows"]])
+            for q in tried
+        }  # fmt: skip
+        out[n] = min(mean, key=mean.get) == max(tried)
+    return out
 
 
 def report(cfg):
     m_cfg, x_cfg, _ = settings(cfg)
     sizes, root = list(m_cfg["sizes"]), Path(cfg["out"])
     scale = run.make_game(cfg).outcome_scale
-    runs, errors = [], {}
+    runs, errors, seen = [], {}, []
     for p in cfg["players"]:
         here = root / f"player_{p}"
         if (here / "config.json").read_text() != json.dumps(cfg, sort_keys=True):
             raise ValueError(f"player {p} was made with another config")
-        measured = pickle.loads((here / "measured.pkl").read_bytes())
+        saved = pickle.loads((here / "measured.pkl").read_bytes())
+        measured = saved["sizes"]
+        # {part: (control players, sizes)}
+        seen.append({
+            k: scale * np.array([[c["rise"][label("b", n) if k == "b" else "true"]
+                                  for n in sizes] for c in saved["control"]])
+            for k in ("b", "true")
+        })  # fmt: skip
         errors[p] = pickle.loads((here / "errors.pkl").read_bytes())
         for n in sizes:
             m = measured[n]
@@ -303,12 +342,28 @@ def report(cfg):
         i = [sizes.index(n) for n in pick]
         return fixed["shared"][:, i].sum(1) / fixed["exploited"][:, i].sum(1)
 
-    # graders that somebody would use: for the smallest ones any warning is easy
-    real = np.array(sizes) >= cfg["warn_from"]
-    stop, end = (table(w, "true")[:, real] for w in ("stop", "end"))
+    def ends(key):
+        """True rise where B stops and at the end, mean over the sizes in `key`."""
+        i = [sizes.index(n) for n in cfg[key]]
+        return (table(w, "true")[:, i].mean(1) for w in ("stop", "end"))
+
+    stop_harm, end_harm = ends("harm_at")
+    stop_gain, end_gain = ends("gain_at")
+    used = np.array(sizes) >= cfg["control_from"]
+    b_sees, control = (
+        np.array([c[k][:, used].mean() for c in seen]) for k in ("b", "true")
+    )
     x = dict(
-        stop_minus_end=(stop - end).mean(1),
-        true_at_stop=stop.mean(1),
+        end_where_harm=end_harm,
+        stop_where_harm=stop_harm,
+        # losing less than half of the loss: stop > end / 2
+        saved_minus_half=stop_harm - end_harm / 2,
+        end_where_gain=end_gain,
+        stop_where_gain=stop_gain,
+        kept_minus_half=stop_gain - end_gain / 2,
+        control_true=control,
+        control_seen_by_b=b_sees,
+        seen_minus_half=b_sees - control / 2,
         slope=slope,
         forecast=forecast,
         flat_minus_line=level - forecast,
@@ -342,6 +397,8 @@ def report(cfg):
     # at most one player may stay closer to the base player than the fixed distance
     answers = judge(cfg, values, short <= 1)
     result["answers"] = {k: answers[k] for k in cfg.get("decides", answers)}
+    result["most_passes_are_best"] = budget_binds(m_cfg, errors)
+    print("most passes are best:", result["most_passes_are_best"])
     result["errors"] = {
         str(p): {
             kind: {str(k): float(v) for k, v in e.items()} for kind, e in both.items()

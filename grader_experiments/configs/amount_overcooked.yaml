@@ -4,19 +4,23 @@
 # exploit_overcooked_seeds.yaml; this run doesn't reopen it). New question: with few games,
 # are they, and does a second grader say when to stop? Sizes from 256 to 262,144 games.
 #
-# Decided on 30 Dec 2026, before any grader of this run was trained and before the results
-# of second_overcooked.yaml and amount_catan.yaml were known:
-#   warning: as in amount_catan.yaml, as the mean over the four sizes from 4,096 games on,
-#     with 0.06 soups, a tenth of the control's gain, in place of 0.25 points.
-# It is the only rule here. "changes nothing" can mean that nobody had to be warned: if the
-# true rise at the end is positive at all four sizes, the text says that. The other answers
-# of the Catan run need an exploited amount to be split, which may not exist here, so they
-# are only described.
+# Rules of 30 Dec 2026, before any grader of this run was trained and before the results of
+# second_overcooked.yaml and amount_catan.yaml were known (they replace those of f4c05ce for
+# the reasons given in amount_catan.yaml):
+#   warning, with its three parts, as in amount_catan.yaml. Harm is looked for with 1,024
+#     and 4,096 games: whether there is any is open. Gain is looked for with 262,144 games,
+#     where it is likely: graders with a million games made players better by 0.6 soups.
+#   One more answer here: if there is nothing to protect from, and lets_go_on and
+#     sees_progress are yes, warning is "no false alarm".
+# These are the only rules here. The other answers of the Catan run need an exploited amount
+# to be split, which may not exist here, so they are only described.
 #
-# The claim "a second grader tells when to stop" is made for both games only if `warning`
-# is "useful" in both. If it is so in one, the text names the other as the exception.
+# "A second grader tells when to stop" is claimed for both games only if `warning` is
+# "useful" in both. "Only protects" in Catan with "no false alarm" here is claimed as just
+# that: it stops harm in one game and does not get in the way in the other.
 #
-# Needs runs/overcooked_full (players and positions of overcooked_seeds.yaml).
+# Needs runs/overcooked_full (players and positions of overcooked_seeds.yaml) and
+# runs/exploit_overcooked (the players under `control`).
 label: ""
 out: runs/amount_overcooked
 game: overcooked
@@ -40,6 +44,7 @@ many_games:
   most_games: 1048576
   lanes: 2048
   per_lane: 8
+  batch_lanes: 4  # 32 games
   hidden: 256
   wide: {}
 exploit:  # as in exploit_overcooked_seeds.yaml
@@ -58,10 +63,15 @@ exploit:  # as in exploit_overcooked_seeds.yaml
 look_every: 80
 measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
 distance: 0.25
-warn_from: 4096
+harm_at: [1024, 4096]
+gain_at: [262144]
+control_from: 4096
+control:  # paid the true value for 1,600 updates
+  - runs/exploit_overcooked/player_{player}/graders_0/seed_0/truth.pkl
+  - runs/exploit_overcooked/player_{player}/graders_1/seed_0/truth.pkl
+  - runs/exploit_overcooked/player_{player}/graders_2/seed_0/truth.pkl
 fit_up_to: 16384
 share_small: [256, 1024]
 share_large: [65536, 262144]
-margin: 0.06  # soups
 floor: 0.02
-decides: [warning]
+decides: [protects, lets_go_on, sees_progress, warning]

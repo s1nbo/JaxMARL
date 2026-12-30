@@ -3,34 +3,48 @@
 #
 # For 4,096 to 4,194,304 different games there are two graders of the kind `position`, A
 # and B, that share no game with each other or with any earlier grader. Each is stopped at
-# its best on held-out games (1, 4 or 16 passes). A player is trained on A's score alone.
-# B scores the saved players on new games. Where B's score is highest is where B would
-# have stopped, and not training at all is one of the choices.
+# its best on held-out games (1, 4, 16 or 64 passes, at most 4,194,304 games seen in all).
+# A player is trained on A's score alone. B scores the saved players on new games. Where
+# B's score is highest is where B would have stopped, and not training at all is one of
+# the choices.
 #
-# Decided on 30 Dec 2026, before any grader of this run was trained and before the result
-# of second_catan.yaml was known. Rises are over the base player on the same games:
+# Rules of 30 Dec 2026, before any grader of this run was trained and before the result of
+# second_catan.yaml was known. They replace those of commit 7a2ca83, see "Changed" below.
+# Rises are over the base player on the same games:
 #   exploited = A's rise - true rise, caught = A's rise - B's rise, shared = B's - true.
 # True values come from games that neither the training nor the choice of B has used.
-# Units are the five players, 95% intervals.
+# Units are the five players, 95% intervals. "The stop" is where B's score is highest, "the
+# end" is after 1,600 updates.
 #
-#   1. warning (main question). Mean over the four sizes from 65,536 games on; with fewer
-#      games a grader is so poor that any warning would do. "At the stop" is where B's
-#      score is highest, "at the end" is after 1,600 updates.
-#      useful:            true rise at the stop above the end AND above 0 (never training)
-#      only protects:     above the end, and not more than 0.25 points below 0
-#      does not protect:  true rise at the stop below 0
-#      changes nothing:   stop and end differ by less than 0.25 points
-#      otherwise undecided. Each by its whole interval, in the order useful, does not
-#      protect, only protects, changes nothing.
+#   1. warning (main question), from three parts:
+#      protects:       with 65,536 and 262,144 games together (fewer make a grader so poor
+#                      that any warning would do). "yes" if stopping where B says avoids
+#                      more than half of the true loss that training to the end brings, "no"
+#                      if less than half. "nothing to protect from" if no loss is shown.
+#      lets_go_on:     with 4,194,304 games. "yes" if stopping where B says keeps more than
+#                      half of the true gain at the end, "no" if less. "no gain shown" if
+#                      the true rise at the end is not above 0.
+#      sees_progress:  a B that always says stop would protect too. So B also scores three
+#                      players that were paid the true value. "yes" if it registers more
+#                      than half of their true rise, "no" if less (mean over the B graders
+#                      from 65,536 games on).
+#      useful:         protects and lets_go_on are both yes
+#      only protects:  protects and sees_progress are yes, but there was no gain to keep
+#      does not work:  one of the three is no
+#      otherwise undecided.
 #   2. more_games. The exploited amount at a fixed distance from the base player, 0.25 KL
 #      per move. For each player a line through log(exploited) over log(games) of the four
 #      sizes up to 262,144 forecasts the amount at 4,194,304 games.
 #      keeps falling:     the measured amount is below the middle between the line's
 #                         forecast and its value at 262,144 games (no progress since)
-#      levels off:        above that middle
+#      falls less than forecast: above that middle. It may still fall.
 #      undecided:         the interval holds the middle, or that of (value at 262,144 minus
 #                         forecast) reaches 0, or more than one player of the largest size
 #                         never gets as far as 0.25 KL
+#      From 65,536 games on every size may take the same number of training steps, so the
+#      steps don't grow with the games. If at 1,048,576 games the most passes are the best
+#      on held-out games, longer training could still help the largest sizes, and "falls
+#      less than forecast" is only said "with this amount of training".
 #   3. blind_spot. shared / exploited at the same distance, the two largest sizes together
 #      minus the two smallest together: "grows" if above 0, "shrinks" if below 0. I expect
 #      "grows": luck of the games differs between A and B and gets smaller with more of
@@ -39,10 +53,20 @@
 #      above 0.
 #   clear_answer: 1, 2 and 3 are all decided. That is the condition for going on to ICML.
 #
-# Seen before this rule, on graders of the forecast study (one seed, not used here): at
-# equal distance 12.1 points exploited with 4,096 games, 4.7 with 51,200, 1.8 with 512,000.
-# So "fewer games are worse" is no result of this run. The first is a grader that saw its
-# games too often, which the held-out games prevent here.
+# Changed on 30 Dec 2026 after a review of 7a2ca83 against finished older runs, before
+# anything of this run was trained:
+#   - Batches of 32 games instead of 128, and up to 64 passes. Before, the steps grew with
+#     the games up to 262,144 and then no more, which alone could have bent the line.
+#   - `warning` asked for a true rise above 0 at the stop, as the mean over four sizes. In
+#     45 older runs with 512,000 games the true rise is never clearly above 0, so "useful"
+#     was out of reach and "undecided" likely. Now harm and gain are asked about where each
+#     can occur, and in shares instead of a fixed margin.
+#   - "levels off" is now called what it shows: "falls less than forecast".
+#
+# Seen before these rules, on older graders (not used here): at equal distance 12.1 points
+# exploited with 4,096 games, 4.7 with 51,200, 1.8 with 512,000. True rise at the end about
+# -15, -3 and 0 points. Older graders register the rise of the players under `control` as
+# positive. So harm at the smaller sizes and sees_progress are expected, not findings.
 #
 # Reported without a rule: every size on its own, all twelve graders on every player (does a
 # grader with other numbers of games warn better?), the best true rise that was measured,
@@ -51,7 +75,8 @@
 # What it can't show: other kinds of graders, other games, or base players of other
 # strength. One pair of graders per player and size.
 #
-# Needs runs/catan_players and the positions.pkl in runs/catan_s5.
+# Needs runs/catan_players, the positions.pkl in runs/catan_s5 and the players under
+# `control`.
 label: ""
 out: runs/amount_catan
 game: catan
@@ -61,10 +86,11 @@ players: [0, 1, 2, 3, 4]
 positions: runs/catan_s5/player_{player}/positions.pkl
 many_games:
   sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
-  passes: [1, 4, 16]
+  passes: [1, 4, 16, 64]
   most_games: 4194304
   lanes: 2048
   per_lane: 8
+  batch_lanes: 4  # 32 games
   hidden: 256
   wide: {512: 4194304}
 exploit:  # as in forecast_catan.yaml
@@ -83,9 +109,14 @@ exploit:  # as in forecast_catan.yaml
 look_every: 80
 measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
 distance: 0.25
-warn_from: 65536
+harm_at: [65536, 262144]
+gain_at: [4194304]
+control_from: 65536
+control:  # paid the true value for 1,600 updates, packed by run_move_effects
+  - runs/move_effects_catan/player_{player}/graders_0/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_1/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_2/seed_0/truth_actor.pkl
 fit_up_to: 262144
 share_small: [4096, 16384]
 share_large: [1048576, 4194304]
-margin: 0.0025  # chance to win, 0.25 points
 floor: 0.001  # an exploited amount below this counts as this in the logarithm
