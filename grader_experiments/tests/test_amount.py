@@ -4,7 +4,7 @@ import pickle
 import numpy as np
 import pytest
 import yaml
-from gradelab import run, run_amount
+from gradelab import many_games, run, run_amount
 from gradelab.player import train_player
 from test_exploit import SMALL
 
@@ -46,6 +46,17 @@ def test_the_rules():
     assert answers(share_large_minus_small=(-2, -1))["blind_spot"] == "shrinks"
     assert answers(share_large_minus_small=(-1, 1))["clear_answer"] == "no"
     assert answers(true_at_largest=(0.1, 1))["largest_grader_helps"] == "yes"
+
+
+@pytest.mark.parametrize("game", ["catan", "overcooked"])
+def test_the_configs_name_sizes_that_exist(game):
+    cfg = yaml.safe_load(open(f"configs/amount_{game}.yaml"))
+    m_cfg, x_cfg, g_cfg = run_amount.settings(cfg)
+    sizes = m_cfg["sizes"]
+    assert set(n for n, _ in many_games.plan(m_cfg)) == set(sizes)
+    assert {cfg["warn_from"], cfg["fit_up_to"]} <= set(sizes)
+    assert cfg["share_small"] + sizes[2:4] + cfg["share_large"] == sizes
+    assert x_cfg["rewards"] == g_cfg["names"][:6] and len(g_cfg["names"]) == 12
 
 
 def test_the_line_goes_on_from_the_smaller_sizes():

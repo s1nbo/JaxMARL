@@ -358,7 +358,8 @@ made again from their random key instead of being stored.
 `gradelab.run_amount` uses it for the second step: two graders on separate games for each of
 six sizes, 4,096 to 4,194,304 games. A player is trained on the first one's score, and the
 second one says after which update to stop. The rules are at the top of
-`configs/amount_catan.yaml`, fixed before the first run. Not run yet.
+`configs/amount_catan.yaml`, fixed before the first run. `configs/amount_overcooked.yaml`
+asks the same with 256 to 262,144 games of Overcooked. Not run yet.
 
 ```sh
 sbatch -p ... --gres=gpu:...:1 hpc/amount.sbatch configs/amount_catan.yaml

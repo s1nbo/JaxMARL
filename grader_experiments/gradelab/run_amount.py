@@ -340,7 +340,8 @@ def report(cfg):
     for k, v in values.items():
         print(f"{k:24s} {v['mean']:+.4f} [{v['low']:+.4f}, {v['high']:+.4f}]")
     # at most one player may stay closer to the base player than the fixed distance
-    result["answers"] = judge(cfg, values, short <= 1)
+    answers = judge(cfg, values, short <= 1)
+    result["answers"] = {k: answers[k] for k in cfg.get("decides", answers)}
     result["errors"] = {
         str(p): {
             kind: {str(k): float(v) for k, v in e.items()} for kind, e in both.items()
