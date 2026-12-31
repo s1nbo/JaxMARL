@@ -239,6 +239,8 @@ python -m gradelab.shared_moves configs/shared_moves_catan.yaml report known=cat
 ```
 
 `known` is the second-grader test's report on whole games. The split has to add up to it.
+The run is done: the second grader misses about 80% at rare and at other moves alike. By
+the rule in the config, rarity is not the reason.
 
 ### Following single moves
 
