@@ -476,6 +476,20 @@ sbatch -p ... --gres=gpu:...:1 hpc/amount.sbatch configs/amount_catan.yaml
 python -m gradelab.run_amount configs/amount_catan.yaml report   # when all players are done
 ```
 
+### Few games in two more games
+
+`gradelab.few_games` asks the same in Overcooked and Hanabi, where far fewer games are
+enough: 32 to 4,096 and 64 to 65,536, three repeats with other games and starting weights.
+Do few games do harm there too, and does the exploited amount fall as four small sizes
+forecast? The rules are at the top of `configs/few_overcooked.yaml`, fixed before any of
+these graders was trained. Not run yet.
+
+```sh
+bash hpc/submit_few_games.sh   # cluster, one job per player and game
+python -m gradelab.few_games configs/few_overcooked.yaml report   # when all are done
+python -m gradelab.few_games configs/few_hanabi.yaml report
+```
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can

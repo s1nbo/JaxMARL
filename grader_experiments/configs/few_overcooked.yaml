@@ -38,8 +38,8 @@
 # in 4. If neither game gives the first two, the paper stays a paper about Catan and says so.
 # No more sizes, seeds or settings to change an answer.
 #
-# Limits known now: the number of passes is picked on 32,768 other games, which somebody with 32
-# games would not have. That makes graders with few games better than they would be, so harm
+# Limits known now: the number of passes is picked on at least 16,384 other games, which somebody
+# with 32 games would not have. That makes graders with few games better than they would be, so harm
 # is rather understated. The sizes were chosen after the first Overcooked run was seen.
 #
 # Needs runs/overcooked_full (players and positions) and runs/exploit_overcooked (control).
@@ -65,7 +65,7 @@ many_games:
   sizes: [32, 64, 128, 256, 1024, 4096]
   passes: [1, 4, 16, 64, 256, 1024]
   most_games: 1048576
-  lanes: 2048
+  lanes: 1024  # half as many as in amount_overcooked.yaml, so that 32 GB of GPU memory are enough
   per_lane: 8
   batch_lanes: 4  # 32 games
   hidden: 256

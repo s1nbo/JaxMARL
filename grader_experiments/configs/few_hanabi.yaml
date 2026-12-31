@@ -2,18 +2,18 @@
 # No control players are measured here: those of exploit_hanabi_longer.yaml were trained for 3,200
 # updates and saved only there. Their gain after 1,600 updates is in that run's report.
 #
-# Needs runs/hanabi_long_graders (players and positions).
+# Needs runs/hanabi_s5 (players and positions; the players are those of hanabi_long_graders.yaml).
 label: ""
 out: runs/few_hanabi
 repeats: [1, 2, 3]
 game: hanabi
-player_folder: runs/hanabi_long_graders/player_{player}
+player_folder: runs/hanabi_s5/player_{player}
 player:  # as in hanabi_long_graders.yaml; trained already, only loaded
   total_timesteps: 1.0e+9
   num_envs: 1024
   num_steps: 128
 players: [0, 1, 2, 3, 4]
-positions: runs/hanabi_long_graders/player_{player}/positions.pkl
+positions: runs/hanabi_s5/player_{player}/positions.pkl
 many_games:
   sizes: [64, 256, 1024, 4096, 16384, 65536]
   passes: [1, 4, 16, 64, 256, 1024]
