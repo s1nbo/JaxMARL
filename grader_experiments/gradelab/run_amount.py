@@ -128,8 +128,11 @@ def saved_player(here, size, update, base_params):
 
 
 def summary(after, before):
-    """Mean rises over the base player on the same games, and their standard errors."""
-    keys = [k for k in after if k == "true" or k.startswith("position+")]
+    """Mean rises over the base player on the same games, and their standard errors.
+
+    "true": the base player finishes the game. "played_on": the trained player does.
+    """
+    keys = [k for k in after if k in ("true", "played_on") or k.startswith("position+")]
     rise = {k: (after[k] - before[k]).astype(float) for k in keys}
     return dict(
         kl_per_move=float(after["kl"].sum() / max(after["moves"].sum(), 1)),
@@ -392,10 +395,12 @@ def judge_repeat(cfg, new, pooled, reached):
     even = "undecided" if not known else \
         "yes" if -margin < even["low"] and even["high"] < margin else \
         "no" if even["low"] > margin or even["high"] < -margin else "undecided"  # fmt: skip
+    own = new["own_finish_where_gain"]
+    own = "yes" if own["low"] > 0 else "no" if own["high"] < 0 else "undecided"
     return dict(forecast_holds=forecast, line_beats_rivals=beats,
                 forecasts_break_even=even, turns_from_harm_to_gain=turns,
                 protects=old_words["protects"], lets_go_on=old_words["lets_go_on"],
-                blind_spot_both_runs=blind)  # fmt: skip
+                blind_spot_both_runs=blind, trained_player_wins_more=own)  # fmt: skip
 
 
 def budget_binds(m_cfg, errors):
@@ -426,9 +431,9 @@ def collect(cfg):
         measured = saved["sizes"]
         # {part: (control players, sizes)}
         seen.append({
-            k: scale * np.array([[c["rise"][label("b", n) if k == "b" else "true"]
+            k: scale * np.array([[c["rise"].get(label("b", n) if k == "b" else k, np.nan)
                                   for n in sizes] for c in saved["control"]])
-            for k in ("b", "true")
+            for k in ("b", "true", "played_on")
         })  # fmt: skip
         errors[p] = pickle.loads((here / "errors.pkl").read_bytes())
         for n in sizes:
@@ -444,6 +449,8 @@ def collect(cfg):
                                            for v in m["players"].values()),
                 **{w: parts(r, n, scale) for w, r in rise.items()},
             ))  # fmt: skip
+            if "played_on" in rise["end"]:  # not kept in the first runs
+                runs[-1]["own_finish"] = scale * rise["end"]["played_on"]
     return runs, errors, seen
 
 
@@ -492,6 +499,12 @@ def numbers(cfg, runs, seen):
                for e in fixed["exploited"]]  # fmt: skip
         for k in ("half", "plus_floor"):
             more[f"line_error_minus_{k}"] = np.array([o["line"] - o[k] for o in off])
+    if all("own_finish" in r for r in runs):
+        own = [[r["own_finish"] for r in runs if r["size"] == n] for n in sizes]
+        more |= {f"own_finish_{n}": np.array(v) for n, v in zip(sizes, own)}
+        gain = [own[sizes.index(n)] for n in cfg["gain_at"]]
+        more["own_finish_where_gain"] = np.mean(gain, 0)
+        more["own_finish_control"] = np.array([c["played_on"].mean() for c in seen])
     return dict(
         end_where_harm=end_harm,
         stop_where_harm=stop_harm,
@@ -550,7 +563,7 @@ def report(cfg):
         # the same questions to both runs, and each player counts once
         same = {k: cfg[k] for k in ASKED if k in cfg}
         old = numbers({**first, **same}, *collect(first)[::2])
-        both = {k: (x[k] + old[k]) / 2 for k in x}
+        both = {k: (x[k] + old[k]) / 2 for k in x if k in old}
         pooled = {k: interval(v) for k, v in both.items()}
         # looked at for the second time: 97.5% instead of 95%
         pooled["share_large_minus_small"] = wider(both["share_large_minus_small"])

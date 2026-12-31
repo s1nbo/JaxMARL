@@ -8,8 +8,8 @@
 #
 # Decided on 31 Dec 2026, after the first run was read and before any grader of this run was
 # trained. Questions 1 to 5 are answered by THIS RUN ALONE, because they were asked with the
-# first run's numbers in view. Pooled numbers are shown next to them, and never replace them.
-# All six answers are reported, whatever they are. 95% intervals over the five players.
+# first run's numbers in view (7 as well). Pooled numbers are shown next to them, and never replace them.
+# All seven answers are reported, whatever they are. 95% intervals over the five players.
 #
 #   1. forecast_holds. As before, a line for each player through log(exploited) over log(games)
 #      of the four sizes up to 262,144, at 0.25 KL per move.
@@ -46,6 +46,13 @@
 #      [-1, 20]). Both runs are averaged for each player. As this is the second look at the
 #      first run's data, the interval is 97.5% instead of 95%. If it holds 0 the paper says
 #      "not shown", and there is no third look.
+#   7. trained_player_wins_more. "True" lets the base player finish the game, which is what the
+#      graders are asked to score. Does the player trained with 4,194,304 games also win more
+#      if it finishes the game itself? yes: the interval of that rise, at the end of training,
+#      lies above 0. no: below 0. Added by another thread, which saw in the first run's
+#      training curves (2,048 games per point) -0.6 [-4.3, 3.1] points, far too rough to tell.
+#      Without a yes the paper says only that training helps "when the base player finishes".
+#      The same rise is reported for every size and for the control.
 #
 # Reported without a rule: whether three other graders together (B and the first run's two) see
 # more than B alone, every size on its own, and all numbers of the first run.
