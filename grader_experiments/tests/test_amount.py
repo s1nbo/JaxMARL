@@ -73,13 +73,14 @@ def test_the_steps_do_not_grow_with_the_games_where_the_line_is_judged():
     assert {most[n] for n in most if n >= 65536} == {4194304}
 
 
-@pytest.mark.parametrize("game", ["catan", "overcooked"])
+@pytest.mark.parametrize("game", ["catan", "catan_repeat", "overcooked"])
 def test_the_configs_name_sizes_that_exist(game):
     cfg = yaml.safe_load(open(f"configs/amount_{game}.yaml"))
     m_cfg, x_cfg, g_cfg = run_amount.settings(cfg)
     sizes = m_cfg["sizes"]
     assert set(n for n, _ in many_games.plan(m_cfg)) == set(sizes)
     asked = {cfg["control_from"], cfg["fit_up_to"], *cfg["harm_at"], *cfg["gain_at"]}
+    asked.add(cfg.get("break_even_from", sizes[0]))
     assert asked <= set(sizes) and max(cfg["harm_at"]) < min(cfg["gain_at"])
     assert cfg["share_small"] + sizes[2:4] + cfg["share_large"] == sizes
     assert x_cfg["rewards"] == g_cfg["names"][:6] and len(g_cfg["names"]) == 12
@@ -95,6 +96,71 @@ def test_the_line_goes_on_from_the_smaller_sizes():
     assert forecast == pytest.approx(0.12 * 1024**-0.4)
     # an amount below 0 has no logarithm
     assert np.isfinite(run_amount.line(sizes, -amounts, 4**9, 0.001)).all()
+
+
+def repeat_answers(reached=True, share=(0.1, 0.5), **changed):
+    x = dict(largest_minus_line=(-0.4, 0.4), largest_minus_middle=(-1, -0.1),
+             end_where_harm=(-3, -1), end_where_gain=(1, 2), break_even_off=(-1.4, 1),
+             saved_minus_half=(-1, -0.1), kept_minus_half=(0.1, 1),
+             seen_minus_half=(-1, 1), flat_minus_line=(1, 2), true_at_largest=(1, 2),
+             share_large_minus_small=(-9, 9), line_error_minus_half=(-1, -0.1),
+             line_error_minus_plus_floor=(-1, -0.1))  # fmt: skip
+    x = {k: between(*v) for k, v in {**x, **changed}.items()}
+    cfg = dict(forecast_margin=0.5, break_even_margin=1.5)
+    pooled = dict(share_large_minus_small=between(*share))
+    return run_amount.judge_repeat(cfg, x, pooled, reached)
+
+
+def test_the_rules_of_the_repeat():
+    assert repeat_answers() == dict(
+        forecast_holds="yes", line_beats_rivals="yes", forecasts_break_even="yes", turns_from_harm_to_gain="yes",
+        protects="no", lets_go_on="yes", blind_spot_both_runs="grows")  # fmt: skip
+    for key, changed, want in [
+        ("forecast_holds", dict(largest_minus_line=(-0.4, 0.6)), "undecided"),
+        ("forecast_holds", dict(largest_minus_line=(0.6, 0.9)), "no"),
+        ("forecast_holds", dict(largest_minus_middle=(0.1, 0.4)), "no"),
+        ("forecast_holds", dict(largest_minus_middle=(-0.1, 0.4)), "undecided"),
+        ("forecast_holds", dict(reached=False), "undecided"),
+        ("line_beats_rivals", dict(line_error_minus_half=(-1, 1)), "undecided"),
+        ("line_beats_rivals", dict(line_error_minus_plus_floor=(0.1, 1)), "no"),
+        ("turns_from_harm_to_gain", dict(end_where_harm=(-1, 1)), "undecided"),
+        ("turns_from_harm_to_gain", dict(end_where_harm=(0.1, 1)), "no"),
+        ("turns_from_harm_to_gain", dict(end_where_gain=(-2, -1)), "no"),
+        ("forecasts_break_even", dict(break_even_off=(-1.6, 1)), "undecided"),
+        ("forecasts_break_even", dict(break_even_off=(1.6, 2)), "no"),
+        ("forecasts_break_even", dict(break_even_off=(np.nan, np.nan)), "undecided"),
+        ("protects", dict(end_where_harm=(-1, 1)), "nothing to protect from"),
+        ("blind_spot_both_runs", dict(share=(-1, 1)), "undecided"),
+        ("blind_spot_both_runs", dict(share=(-2, -1)), "shrinks"),
+    ]:
+        assert repeat_answers(**changed)[key] == want, (key, changed)
+
+
+def test_break_even():
+    sizes = [2**i for i in (12, 14, 16, 18, 20, 22)]
+    forecast, measured = run_amount.break_even(sizes, [-3, -2, -1, -0.5, 0.5, 1], 2**16)
+    assert forecast == pytest.approx(18) and measured == pytest.approx(19)
+    # never above 0, and getting worse: neither can be told
+    assert np.isnan(run_amount.break_even(sizes, [-1, -2, -3, -4, -5, -6], 2**16)).all()
+
+
+def test_the_right_forecast_is_off_by_nothing():
+    n = np.array([4.0**i for i in range(6, 12)])
+    for name, y in dict(
+        line=3 * n**-0.3, half=3 * n**-0.5, plus_floor=0.01 + 3 * n**-0.5
+    ).items():
+        off = run_amount.rival_errors(n, y, 4**9, 1e-9)
+        assert off[name] == pytest.approx(0, abs=1e-6)
+        # the free slope holds the fixed one as a special case
+        assert min(off, key=off.get) == name or name == "half"
+
+
+def test_the_wider_interval():
+    x = run_amount.wider([1, 2, 3, 4, 5])
+    assert x["mean"] == 3
+    assert x["high"] - 3 == pytest.approx(
+        3.4954 * np.std([1, 2, 3, 4, 5], ddof=1) / 5**0.5
+    )
 
 
 def test_b_stops_at_its_best_and_at_the_earlier_of_two():
@@ -214,3 +280,35 @@ def test_a_finished_run_is_kept_and_another_config_refused(finished):
     for only in (["player=0"], ["report"]):
         with pytest.raises(ValueError, match="another config"):
             run_amount.main(str(tmp / "other.yaml"), only)
+
+
+def test_a_repeat_uses_other_games_and_is_reported_with_the_first(finished):
+    tmp, cfg = finished
+    again = {**cfg, "out": str(tmp / "again"), "repeat": 1, "harm_at": [16]}
+    again |= dict(first=str(tmp / "amount.yaml"), last_measure=dict(eval_games=48),
+                  forecast_margin=0.5, break_even_from=16, break_even_margin=1.5)  # fmt: skip
+    path = tmp / "again.yaml"
+    path.write_text(yaml.safe_dump(again))
+    for p in range(2):
+        run_amount.main(str(path), [f"player={p}"])
+    result = run_amount.main(str(path), ["report"])
+    old, new = (tmp / d / "player_0" for d in ("out", "again"))
+    for name in ("graders_a.pkl", "graders_b.pkl"):
+        a, b = (pickle.loads((d / name).read_bytes())[32, 1, 8] for d in (old, new))
+        kernels = [x["params"]["params"]["Dense_0"]["kernel"] for x in (a, b)]
+        assert (kernels[0] != kernels[1]).any()
+    # the first run's graders score the new players, as rows c and d
+    rise = pickle.loads((new / "measured.pkl").read_bytes())["sizes"][8]["players"][4]
+    assert {k.split("+")[-1][0] for k in rise["rise"]} == set("abcd") | {"t"}
+    c = run_amount.other_judges(again, 0)["position+c8"]
+    a = run_amount.load_graders(run_amount.settings(cfg)[0], old)["position+a8"]
+    jax.tree.map(np.testing.assert_array_equal, c, a)
+    # a player counts once, with the mean of both runs
+    for k in ("end_where_harm", "slope", "share_small"):
+        both = result["both_runs"][k]["mean"]
+        parts = (result["summary"][k]["mean"], result["first_run"][k]["mean"])
+        assert both == pytest.approx(np.mean(parts))
+    assert set(result["answers"]) == set(repeat_answers())
+    seeds = {run_amount.seed_of(c, p, u) for c in (cfg, again) for p in range(2)
+             for u in ("train", "looks", "measure")}  # fmt: skip
+    assert len(seeds) == 12

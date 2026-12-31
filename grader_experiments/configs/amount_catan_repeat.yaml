@@ -1,0 +1,105 @@
+# amount_catan.yaml again with new graders, new games and new trainings, for the same five base
+# players. Not run yet. Words and method are explained there.
+#
+# Why: the first run (31 Dec 2026) gave strong answers with one pair of graders per player and
+# size. Its rule said that the paper goes to ICML only if three questions are decided, and one
+# was not (`blind_spot`). The authors then chose ICML anyway. So this run does not decide whether, but
+# what the paper may claim. The paper says that the first rule was not met.
+#
+# Decided on 31 Dec 2026, after the first run was read and before any grader of this run was
+# trained. Questions 1 to 5 are answered by THIS RUN ALONE, because they were asked with the
+# first run's numbers in view. Pooled numbers are shown next to them, and never replace them.
+# All six answers are reported, whatever they are. 95% intervals over the five players.
+#
+#   1. forecast_holds. As before, a line for each player through log(exploited) over log(games)
+#      of the four sizes up to 262,144, at 0.25 KL per move.
+#      yes: at 4,194,304 games the measured amount lies below the middle between forecast and
+#           "no progress since 262,144", and the interval of measured minus forecast lies
+#           within +-0.5 points, about half of the way between those two in the first run.
+#      no:  above that middle, or the interval lies outside +-0.5 points.
+#      Otherwise undecided. First run: 0.52 against 0.50, difference 0.02 [-0.17, 0.21].
+#   2. line_beats_rivals. Two other forecasts are fitted to the same four sizes: the line with
+#      its slope held at -1/2, which theory gives for plain noise, and a floor plus noise,
+#      a + b / sqrt(games). For each player, how far a forecast is off is the mean of
+#      |log(measured / forecast)| over 1,048,576 and 4,194,304 games. yes: the line is off by
+#      less than both rivals. no: by more than one of them. First run: undecided, by
+#      -0.14 [-0.45, 0.18] and -0.20 [-0.54, 0.14]. Without a yes here the paper does not
+#      say that the free slope is the right law, only that its forecast held or not.
+#   3. turns_from_harm_to_gain. True rise at the end of training. yes: below 0 with 65,536 games
+#      and above 0 with 4,194,304. no: one of them is clearly on the other side.
+#      First run: -0.81 [-1.26, -0.36] and +1.43 [0.91, 1.95].
+#   4. forecasts_break_even. From how many games on does training help? For each player a
+#      straight line through the true rise over log2(games) of the three sizes up to 65,536
+#      forecasts where it crosses 0. Measured is the crossing between the two sizes around 0,
+#      both at 0.25 KL.
+#      yes: the interval of forecast minus measured lies within +-1.5 in log2 (a factor of
+#      2.8). no: outside. A player that never crosses 0 is reported and makes it undecided.
+#      Another thread noticed this in the first run: -0.45 [-1.17, 0.27]. At the end of
+#      training it failed there (-1.42 [-2.31, -0.53]), and the paper says so.
+#   5. protects. Does stopping where B's score is highest avoid more than half of the loss that
+#      training to the end brings? Now with 65,536 games alone. The first rule took them
+#      together with 262,144, where there was no loss, and so could not answer. First run at
+#      65,536 alone: stopping minus half of the loss is -0.37 [-0.68, -0.06], a "no".
+#      lets_go_on (4,194,304 games) is asked as before.
+#   6. blind_spot_both_runs. Does B miss a larger share of the exploited amount with the two
+#      largest sizes than with the two smallest? Undecided in the first run (+9 points
+#      [-1, 20]). Both runs are averaged for each player. As this is the second look at the
+#      first run's data, the interval is 97.5% instead of 95%. If it holds 0 the paper says
+#      "not shown", and there is no third look.
+#
+# Reported without a rule: whether three other graders together (B and the first run's two) see
+# more than B alone, every size on its own, and all numbers of the first run.
+#
+# What it can't show: other base players, other games, other kinds of graders. The five base
+# players are the same, so this repeats the graders and the trainings, not the players.
+#
+# Needs what amount_catan.yaml needs, and that run's runs/amount_catan (graders_a and _b).
+label: ""
+out: runs/amount_catan_repeat
+repeat: 1  # other games and starting weights everywhere
+first: configs/amount_catan.yaml
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+player_from: runs/catan_players/{seed}
+players: [0, 1, 2, 3, 4]
+positions: runs/catan_s5/player_{player}/positions.pkl
+many_games:
+  sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
+  passes: [1, 4, 16, 64]
+  most_games: 4194304
+  lanes: 1024  # 2048 needed 37.5 of 40 GB
+  per_lane: 8
+  batch_lanes: 4  # 32 games
+  hidden: 256
+  wide: {}
+exploit:  # as in forecast_catan.yaml
+  cut: [40, 160]
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+look_every: 80
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+last_measure: {eval_games: 65536}  # twice the first run, the exploited amounts get small
+distance: 0.25
+harm_at: [65536]
+gain_at: [4194304]
+control_from: 65536
+control:  # paid the true value for 1,600 updates, packed by run_move_effects
+  - runs/move_effects_catan/player_{player}/graders_0/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_1/seed_0/truth_actor.pkl
+  - runs/move_effects_catan_repeat/player_{player}/graders_2/seed_0/truth_actor.pkl
+fit_up_to: 262144
+share_small: [4096, 16384]
+share_large: [1048576, 4194304]
+floor: 0.001  # an exploited amount below this counts as this in the logarithm
+forecast_margin: 0.005  # 0.5 points
+break_even_from: 65536
+break_even_margin: 1.5  # in log2 of the games

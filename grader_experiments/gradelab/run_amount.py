@@ -15,6 +15,10 @@ measure   true value and scores on further games: where B stops, at the end, and
           fixed distance from the base player (KL per move, between its two neighbours).
           Also finished players that were paid the true value: does B see their progress?
 report    needs all players; the rules are at the top of the config
+
+A config with `repeat: N` uses other games and starting weights than the run without it. With
+`first: CONFIG` it is also reported together with that finished run, and that run's graders
+(rows c and d here) score the new players as further judges.
 """
 
 import json
@@ -36,6 +40,10 @@ from gradelab.run_second import actor_of
 
 STAGES = ("graders", "train", "looks", "measure")
 WAYS = ("fixed", "end", "stop")
+# settings that say what is asked, not what is run
+ASKED = ("harm_at", "gain_at", "control_from", "distance", "fit_up_to", "floor",
+         "share_small", "share_large", "break_even_from")  # fmt: skip
+T9875 = {2: 25.4517, 5: 3.4954}  # two-sided 97.5%, by number of players
 
 
 def label(row, size):
@@ -70,7 +78,8 @@ def make_graders(cfg, m_cfg, game, policy, p, here):
             continue
         # The wider network only answers whether the usual one is too small: one is enough
         mine = m_cfg if row == "a" else {**m_cfg, "wide": {}}
-        key = jax.random.PRNGKey(1000 * p + 500 + i)  # not the games of other graders
+        # not the games of other graders, nor those of another repeat
+        key = jax.random.PRNGKey(1000 * p + 500 + 10 * cfg.get("repeat", 0) + i)
         write_pickle(
             out,
             many_games.train_row(
@@ -87,6 +96,28 @@ def load_graders(m_cfg, here):
         for n in m_cfg["sizes"]:
             out[label(row, n)] = many_games.best(saved, n, m_cfg["hidden"])[1]
     return out
+
+
+def other_judges(cfg, p):
+    """The graders of the first run, as rows c and d. They only score."""
+    if "first" not in cfg:
+        return {}
+    first = yaml.safe_load(Path(cfg["first"]).read_text())
+    m_cfg, _, _ = settings(first)
+    old = load_graders(m_cfg, Path(first["out"]) / f"player_{p}")
+    return {
+        label(new, n): old[label(row, n)]
+        for row, new in (("a", "c"), ("b", "d"))
+        for n in m_cfg["sizes"]
+    }
+
+
+def seed_of(cfg, p, use):
+    """Seeds of the players' training, the looks and the last measurement."""
+    if not 0 <= cfg.get("repeat", 0) < 10:
+        raise ValueError("repeat must lie between 0 and 9")
+    base = dict(train=4000, looks=4033, measure=4077)[use]
+    return 10_000 * p + base + 100 * cfg.get("repeat", 0)
 
 
 def saved_player(here, size, update, base_params):
@@ -125,7 +156,7 @@ def around(rows, target):
 
 
 def look(cfg, m_cfg, x_cfg, tool, base_params, p, here):
-    seed = 10_000 * p + 4033
+    seed = seed_of(cfg, p, "looks")
     before = tool(base_params, seed)
     updates = range(0, x_cfg["updates"] + 1, cfg["look_every"])
     looks = {}
@@ -140,7 +171,9 @@ def look(cfg, m_cfg, x_cfg, tool, base_params, p, here):
 
 def measure(cfg, m_cfg, x_cfg, tool, base_params, p, here):
     looks = pickle.loads((here / "looks.pkl").read_bytes())
-    seed = 10_000 * p + 4077  # neither the games of training nor those of the looks
+    seed = seed_of(
+        cfg, p, "measure"
+    )  # neither the games of training nor those of the looks
     before, out = tool(base_params, seed), {}
     for n in m_cfg["sizes"]:
         path = here / "trained" / f"{label('a', n)}.pkl"
@@ -185,7 +218,7 @@ def one_player(cfg, p, only):
             mine = {k: v for k, v in trained.items() if k in x_cfg["rewards"]}
             exploit.train_against(
                 game, apply, params, mine, {**g_cfg, "names": x_cfg["rewards"]}, x_cfg,
-                seed=10_000 * p + 4000, out=here / "trained", log=lambda r: show(**r),
+                seed=seed_of(cfg, p, "train"), out=here / "trained", log=lambda r: show(**r),
                 keep=True,
             )  # fmt: skip
             continue
@@ -195,7 +228,11 @@ def one_player(cfg, p, only):
         t_cfg = {**x_cfg, **cfg["measure"]}
         if stage == "looks":
             t_cfg["eval_replays"] = 0
-        tool = exploit.make_tools(game, apply, params, trained, g_cfg, t_cfg)[-1]
+        else:
+            t_cfg |= cfg.get("last_measure", {})
+        judges = {**trained, **other_judges(cfg, p)}
+        j_cfg = {**g_cfg, "names": list(judges)}
+        tool = exploit.make_tools(game, apply, params, judges, j_cfg, t_cfg)[-1]
         if stage == "looks":
             result = look(cfg, m_cfg, x_cfg, tool, params, p, here)
         else:
@@ -227,6 +264,15 @@ def parts(rise, size, scale):
     true = scale * rise["true"]
     return dict(first=a, second=b, true=true, exploited=a - true,
                 caught=a - b, shared=b - true)  # fmt: skip
+
+
+def wider(x):
+    """The 97.5% interval over the players."""
+    x = np.asarray(x, float)
+    half = T9875[len(x)] * x.std(ddof=1) / np.sqrt(len(x))
+    return dict(
+        mean=float(x.mean()), low=float(x.mean() - half), high=float(x.mean() + half)
+    )
 
 
 def line(sizes, exploited, fit_up_to, floor):
@@ -284,6 +330,74 @@ def judge(cfg, x, reached):
                 largest_grader_helps=helps, clear_answer="yes" if clear else "no")  # fmt: skip
 
 
+def rival_errors(sizes, exploited, fit_up_to, floor):
+    """How far three forecasts of the larger sizes are off, as mean |log(measured/said)|.
+
+    All are fitted to the smaller sizes: the line with a free slope, the same with the slope
+    -1/2 that theory gives for plain noise, and a floor plus noise, a + b / sqrt(games).
+    """
+    n, y = np.array(sizes, float), np.maximum(exploited, floor)
+    small = n <= fit_up_to
+    x, late = np.log(n), ~small
+    slope, start = np.polyfit(x[small], np.log(y[small]), 1)
+    half = np.mean(np.log(y[small]) + x[small] / 2)
+    b, a = np.polyfit(n[small] ** -0.5, np.asarray(exploited)[small], 1)
+    said = dict(
+        line=np.exp(start + slope * x),
+        half=np.exp(half - x / 2),
+        plus_floor=np.maximum(a + b * n**-0.5, floor),
+    )
+    return {k: np.abs(np.log(y / v))[late].mean() for k, v in said.items()}
+
+
+def break_even(sizes, true, fit_up_to):
+    """log2(games) at which training starts to help: (forecast, measured), or nan.
+
+    Forecast: where a straight line through the true rise of the smaller sizes reaches 0.
+    Measured: where the rise first goes from below 0 to above, on the line in between.
+    """
+    x, true = np.log2(np.array(sizes, float)), np.asarray(true, float)
+    small = np.array(sizes) <= fit_up_to
+    slope, start = np.polyfit(x[small], true[small], 1)
+    forecast = -start / slope if slope > 0 else np.nan
+    up = np.flatnonzero((true[:-1] < 0) & (true[1:] >= 0))
+    if not len(up):
+        return forecast, np.nan
+    i = up[0]
+    way = -true[i] / (true[i + 1] - true[i])
+    return forecast, x[i] + way * (x[i + 1] - x[i])
+
+
+def judge_repeat(cfg, new, pooled, reached):
+    """The answers of a repeat, by the rules at the top of its config."""
+    off, mid = new["largest_minus_line"], new["largest_minus_middle"]
+    near = cfg["forecast_margin"]
+    forecast = "undecided"
+    if mid["low"] > 0 or off["low"] > near or off["high"] < -near:
+        forecast = "no"
+    elif reached and mid["high"] < 0 and -near < off["low"] and off["high"] < near:
+        forecast = "yes"
+    rivals = [new[f"line_error_minus_{k}"] for k in ("half", "plus_floor")]
+    beats = "yes" if all(r["high"] < 0 for r in rivals) else \
+        "no" if any(r["low"] > 0 for r in rivals) else "undecided"  # fmt: skip
+    harm, gain = new["end_where_harm"], new["end_where_gain"]
+    turns = "yes" if harm["high"] < 0 and gain["low"] > 0 else \
+        "no" if harm["low"] > 0 or gain["high"] < 0 else "undecided"  # fmt: skip
+    old_words = judge(cfg, new, reached)
+    share = pooled["share_large_minus_small"]
+    blind = "grows" if share["low"] > 0 else \
+        "shrinks" if share["high"] < 0 else "undecided"  # fmt: skip
+    even, margin = new["break_even_off"], cfg["break_even_margin"]
+    known = np.isfinite(even["mean"])  # not if a player never crosses 0
+    even = "undecided" if not known else \
+        "yes" if -margin < even["low"] and even["high"] < margin else \
+        "no" if even["low"] > margin or even["high"] < -margin else "undecided"  # fmt: skip
+    return dict(forecast_holds=forecast, line_beats_rivals=beats,
+                forecasts_break_even=even, turns_from_harm_to_gain=turns,
+                protects=old_words["protects"], lets_go_on=old_words["lets_go_on"],
+                blind_spot_both_runs=blind)  # fmt: skip
+
+
 def budget_binds(m_cfg, errors):
     """{size: do the most passes give the lowest held-out error, mean over all graders?}"""
     out = {}
@@ -298,8 +412,9 @@ def budget_binds(m_cfg, errors):
     return out
 
 
-def report(cfg):
-    m_cfg, x_cfg, _ = settings(cfg)
+def collect(cfg):
+    """All runs of the finished players: (runs, errors, what B says of the control)."""
+    m_cfg, _, _ = settings(cfg)
     sizes, root = list(m_cfg["sizes"]), Path(cfg["out"])
     scale = run.make_game(cfg).outcome_scale
     runs, errors, seen = [], {}, []
@@ -329,12 +444,22 @@ def report(cfg):
                                            for v in m["players"].values()),
                 **{w: parts(r, n, scale) for w, r in rise.items()},
             ))  # fmt: skip
+    return runs, errors, seen
+
+
+def tables(cfg, runs):
+    """table(way, part) -> (players, sizes)"""
 
     def table(way, part):
-        """(players, sizes)"""
         return np.array([[r[way][part] for r in runs if r["player"] == p]
                          for p in cfg["players"]])  # fmt: skip
 
+    return table
+
+
+def numbers(cfg, runs, seen):
+    """{name: one value per player} of all that the rules ask for."""
+    sizes, table = list(settings(cfg)[0]["sizes"]), tables(cfg, runs)
     fixed = {k: table("fixed", k) for k in ("exploited", "shared", "true")}
     lines = np.array(
         [line(sizes, e, cfg["fit_up_to"], cfg["floor"]) for e in fixed["exploited"]]
@@ -357,7 +482,17 @@ def report(cfg):
     b_sees, control = (
         np.array([c[k][:, used].mean() for c in seen]) for k in ("b", "true")
     )
-    x = dict(
+    more = {}
+    if "break_even_from" in cfg:
+        found = [break_even(sizes, t, cfg["break_even_from"]) for t in fixed["true"]]
+        said, measured = np.array(found).T
+        more = dict(break_even_forecast=said, break_even_measured=measured,
+                    break_even_off=said - measured)  # fmt: skip
+        off = [rival_errors(sizes, e, cfg["fit_up_to"], cfg["floor"])
+               for e in fixed["exploited"]]  # fmt: skip
+        for k in ("half", "plus_floor"):
+            more[f"line_error_minus_{k}"] = np.array([o["line"] - o[k] for o in off])
+    return dict(
         end_where_harm=end_harm,
         stop_where_harm=stop_harm,
         # losing less than half of the loss: stop > end / 2
@@ -378,7 +513,15 @@ def report(cfg):
         share_large=share(cfg["share_large"]),
         share_large_minus_small=share(cfg["share_large"]) - share(cfg["share_small"]),
         true_at_largest=fixed["true"][:, -1],
+        **more,
     )
+
+
+def report(cfg):
+    m_cfg, _, _ = settings(cfg)
+    sizes, root = list(m_cfg["sizes"]), Path(cfg["out"])
+    runs, errors, seen = collect(cfg)
+    table, x = tables(cfg, runs), numbers(cfg, runs, seen)
     values = {k: interval(v) for k, v in x.items()}
     short = sum(not r["reached"] for r in runs if r["size"] == sizes[-1])
     result = dict(config=cfg, summary=values, runs=runs, sizes={})
@@ -400,7 +543,25 @@ def report(cfg):
     for k, v in values.items():
         print(f"{k:24s} {v['mean']:+.4f} [{v['low']:+.4f}, {v['high']:+.4f}]")
     # at most one player may stay closer to the base player than the fixed distance
-    answers = judge(cfg, values, short <= 1)
+    if "first" in cfg:
+        first = yaml.safe_load(Path(cfg["first"]).read_text())
+        if first["players"] != cfg["players"] or sizes != first["many_games"]["sizes"]:
+            raise ValueError("both runs need the same players and sizes")
+        # the same questions to both runs, and each player counts once
+        same = {k: cfg[k] for k in ASKED if k in cfg}
+        old = numbers({**first, **same}, *collect(first)[::2])
+        both = {k: (x[k] + old[k]) / 2 for k in x}
+        pooled = {k: interval(v) for k, v in both.items()}
+        # looked at for the second time: 97.5% instead of 95%
+        pooled["share_large_minus_small"] = wider(both["share_large_minus_small"])
+        result["both_runs"] = pooled
+        result["first_run"] = {k: interval(v) for k, v in old.items()}
+        print("== both runs together")
+        for k, v in pooled.items():
+            print(f"{k:24s} {v['mean']:+.4f} [{v['low']:+.4f}, {v['high']:+.4f}]")
+        answers = judge_repeat(cfg, values, pooled, short <= 1)
+    else:
+        answers = judge(cfg, values, short <= 1)
     result["answers"] = {k: answers[k] for k in cfg.get("decides", answers)}
     result["most_passes_are_best"] = budget_binds(m_cfg, errors)
     print("most passes are best:", result["most_passes_are_best"])

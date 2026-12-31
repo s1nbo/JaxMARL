@@ -399,6 +399,9 @@ By the rules:
 - `clear_answer`: **no**, because `blind_spot` is undecided.
 
 At the two largest sizes the most passes were the best, so longer training may still help them.
+`configs/amount_catan_repeat.yaml` repeats the Catan run with new graders and games. Its rules
+were fixed after this result was read and before any of its graders was trained. Not run yet.
+
 Overcooked: `warning` is no false alarm. From 1,024 games on nothing is shown to be exploited;
 the players gain as much as the control from 4,096 games on.
 
