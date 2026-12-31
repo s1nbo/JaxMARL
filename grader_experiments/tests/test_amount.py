@@ -104,7 +104,7 @@ def repeat_answers(reached=True, share=(0.1, 0.5), **changed):
              saved_minus_half=(-1, -0.1), kept_minus_half=(0.1, 1),
              seen_minus_half=(-1, 1), flat_minus_line=(1, 2), true_at_largest=(1, 2),
              share_large_minus_small=(-9, 9), line_error_minus_half=(-1, -0.1),
-             line_error_minus_plus_floor=(-1, -0.1))  # fmt: skip
+             line_error_minus_plus_floor=(-1, -0.1), own_finish_where_gain=(0.1, 2))  # fmt: skip
     x = {k: between(*v) for k, v in {**x, **changed}.items()}
     cfg = dict(forecast_margin=0.5, break_even_margin=1.5)
     pooled = dict(share_large_minus_small=between(*share))
@@ -114,7 +114,8 @@ def repeat_answers(reached=True, share=(0.1, 0.5), **changed):
 def test_the_rules_of_the_repeat():
     assert repeat_answers() == dict(
         forecast_holds="yes", line_beats_rivals="yes", forecasts_break_even="yes", turns_from_harm_to_gain="yes",
-        protects="no", lets_go_on="yes", blind_spot_both_runs="grows")  # fmt: skip
+        protects="no", lets_go_on="yes", blind_spot_both_runs="grows",
+        trained_player_wins_more="yes")  # fmt: skip
     for key, changed, want in [
         ("forecast_holds", dict(largest_minus_line=(-0.4, 0.6)), "undecided"),
         ("forecast_holds", dict(largest_minus_line=(0.6, 0.9)), "no"),
@@ -132,6 +133,8 @@ def test_the_rules_of_the_repeat():
         ("protects", dict(end_where_harm=(-1, 1)), "nothing to protect from"),
         ("blind_spot_both_runs", dict(share=(-1, 1)), "undecided"),
         ("blind_spot_both_runs", dict(share=(-2, -1)), "shrinks"),
+        ("trained_player_wins_more", dict(own_finish_where_gain=(-1, 2)), "undecided"),
+        ("trained_player_wins_more", dict(own_finish_where_gain=(-2, -1)), "no"),
     ]:
         assert repeat_answers(**changed)[key] == want, (key, changed)
 
@@ -242,7 +245,10 @@ def test_from_games_to_the_report(finished):
     # B looks on without knowing the true value
     assert set(looks[8][2]["rise"]) == names and not any(looks[8][0]["rise"].values())
     measured = pickle.loads((here / "measured.pkl").read_bytes())
-    assert set(measured["sizes"][8]["players"][4]["rise"]) == names | {"true"}
+    assert set(measured["sizes"][8]["players"][4]["rise"]) == names | {
+        "true",
+        "played_on",
+    }
     same, other = measured["control"]
     assert not any(same["rise"].values()) and any(other["rise"].values())
     seen = saved["summary"]["control_seen_by_b"]["mean"]
@@ -287,6 +293,13 @@ def test_a_repeat_uses_other_games_and_is_reported_with_the_first(finished):
     again = {**cfg, "out": str(tmp / "again"), "repeat": 1, "harm_at": [16]}
     again |= dict(first=str(tmp / "amount.yaml"), last_measure=dict(eval_games=48),
                   forecast_margin=0.5, break_even_from=16, break_even_margin=1.5)  # fmt: skip
+    # the first run was made before the trained player's own finish was kept
+    for file in (tmp / "out").glob("player_*/measured.pkl"):
+        m = pickle.loads(file.read_bytes())
+        players = [v for s in m["sizes"].values() for v in s["players"].values()]
+        for x in players + m["control"]:
+            del x["rise"]["played_on"]
+        file.write_bytes(pickle.dumps(m))
     path = tmp / "again.yaml"
     path.write_text(yaml.safe_dump(again))
     for p in range(2):
@@ -299,10 +312,18 @@ def test_a_repeat_uses_other_games_and_is_reported_with_the_first(finished):
         assert (kernels[0] != kernels[1]).any()
     # the first run's graders score the new players, as rows c and d
     rise = pickle.loads((new / "measured.pkl").read_bytes())["sizes"][8]["players"][4]
-    assert {k.split("+")[-1][0] for k in rise["rise"]} == set("abcd") | {"t"}
+    assert {k.split("+")[-1][0] for k in rise["rise"]} == set("abcd") | set("tp")
     c = run_amount.other_judges(again, 0)["position+c8"]
     a = run_amount.load_graders(run_amount.settings(cfg)[0], old)["position+a8"]
     jax.tree.map(np.testing.assert_array_equal, c, a)
+    assert "own_finish_control" not in result["first_run"]
+    ends = [
+        pickle.loads((tmp / "again" / f"player_{p}" / "measured.pkl").read_bytes())
+        for p in range(2)
+    ]
+    ends = [m["sizes"][32]["players"][4]["rise"]["played_on"] for m in ends]
+    want = np.mean(ends) * run.make_game(cfg).outcome_scale
+    assert result["summary"]["own_finish_where_gain"]["mean"] == pytest.approx(want)
     # a player counts once, with the mean of both runs
     for k in ("end_where_harm", "slope", "share_small"):
         both = result["both_runs"][k]["mean"]
