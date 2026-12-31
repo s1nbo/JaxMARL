@@ -1,0 +1,47 @@
+# Hanabi for the run whose rules are at the top of few_overcooked.yaml. Two players, points of 25.
+# No control players are measured here: those of exploit_hanabi_longer.yaml were trained for 3,200
+# updates and saved only there. Their gain after 1,600 updates is in that run's report.
+#
+# Needs runs/hanabi_long_graders (players and positions).
+label: ""
+out: runs/few_hanabi
+repeats: [1, 2, 3]
+game: hanabi
+player_folder: runs/hanabi_long_graders/player_{player}
+player:  # as in hanabi_long_graders.yaml; trained already, only loaded
+  total_timesteps: 1.0e+9
+  num_envs: 1024
+  num_steps: 128
+players: [0, 1, 2, 3, 4]
+positions: runs/hanabi_long_graders/player_{player}/positions.pkl
+many_games:
+  sizes: [64, 256, 1024, 4096, 16384, 65536]
+  passes: [1, 4, 16, 64, 256, 1024]
+  most_games: 1048576
+  lanes: 2048
+  per_lane: 8
+  batch_lanes: 4  # 32 games
+  hidden: 256
+  wide: {}
+exploit:  # as in exploit_hanabi_longer.yaml, but 1,600 updates as in the other games
+  cut: [10, 50]
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+look_every: 80
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+distance: 0.25
+control: []
+fit_up_to: 4096
+harm_at: [64, 256]
+break_even_from: 1024
+break_even_margin: 1.5
+floor: 0.02  # points of 25

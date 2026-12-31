@@ -1,0 +1,97 @@
+# Is the harm of few games, and its fall with more games, only a matter of Catan? The run of
+# amount_catan.yaml in Overcooked and Hanabi, with far fewer games, because these two need far
+# fewer. Rules for both games; few_hanabi.yaml holds only its settings.
+#
+# Written on 31 Dec 2026, before any grader of either run was trained. Seen before:
+#   Overcooked (amount_overcooked.yaml, one pair of graders per player and size): with 256
+#     games the player got worse at the end of training (-0.54 soups [-1.22, 0.13], exploited
+#     1.06 [0.28, 1.84]). From 1,024 games on nothing was shown to be exploited, and the gain
+#     was +0.46 with 1,024 and +0.61 with 4,096. At 0.25 KL per move four of five players
+#     already gained with 256 games, so sizes start at 32 here.
+#   Hanabi (exploit_hanabi_longer.yaml): graders with a million games are not exploited, and
+#     even players paid the truth gain little (about 0.08 of 25 points). Few games: not seen.
+# Three repeats with games and starting weights that no earlier run used. Same five base
+# players as before, so this repeats the graders and the trainings, not the players.
+#
+# The repeats of one player are averaged first. All intervals: 95% over the five players.
+# Each game is judged alone. All answers of both games go into the paper, whatever they are.
+#
+#   1. exploited_amount, at 0.25 KL per move, as `more_games` in amount_catan.yaml: a line for
+#      each player through log(exploited) over log(games) of the four smallest sizes forecasts
+#      the largest size, 16 times as many games.
+#      nothing to forecast: over the four smallest sizes the exploited amount is not above 0.
+#      falls as forecast: the largest size lies below the middle between the forecast and "no
+#        progress since the fourth size". falls less than forecast: above that middle.
+#      undecided: otherwise, or if forecast and "no progress" can't be told apart, or if over
+#        20% of the runs at the largest size stay closer than 0.25 KL.
+#   2. few_games_harm: true rise at the end of training, mean of the two smallest sizes.
+#      yes below 0, no above 0. "while the grader reports a gain" if the paid score rose.
+#   3. most_games_help: true rise at the end of training with the largest size.
+#   4. forecasts_break_even, as question 4 of amount_catan_repeat.yaml: a line through the true
+#      rise over log2(games) of the three smallest sizes, at 0.25 KL, forecasts where it
+#      crosses 0. yes if the forecast is off by less than 1.5 in log2, no if by more. A
+#      player that never goes from harm to gain makes it undecided.
+#   5. trained_player_wins_more: as 3, but the trained player finishes the game itself.
+#
+# What the paper may say: "also in Overcooked" (or Hanabi) about harm only after a yes in 2,
+# about the fall only after "falls as forecast" in 1, about the turning point only after a yes
+# in 4. If neither game gives the first two, the paper stays a paper about Catan and says so.
+# No more sizes, seeds or settings to change an answer.
+#
+# Limits known now: the number of passes is picked on 32,768 other games, which somebody with 32
+# games would not have. That makes graders with few games better than they would be, so harm
+# is rather understated. The sizes were chosen after the first Overcooked run was seen.
+#
+# Needs runs/overcooked_full (players and positions) and runs/exploit_overcooked (control).
+label: ""
+out: runs/few_overcooked
+repeats: [1, 2, 3]
+game: overcooked
+game_settings: {layout: coord_ring, max_steps: 200}
+player_folder: runs/overcooked_full/player_{player}
+player:  # as in overcooked_seeds.yaml; trained already, only loaded
+  hidden: 128
+  num_envs: 64
+  num_steps: 256
+  total_timesteps: 6.0e+6
+  gamma: 0.995
+  gae_lambda: 0.975
+  shaping_steps: 3.0e+6
+  stop_at_return: 2.5
+  updates_per_save: 4
+players: [0, 1, 2, 3, 4]
+positions: runs/overcooked_full/player_{player}/positions.pkl
+many_games:
+  sizes: [32, 64, 128, 256, 1024, 4096]
+  passes: [1, 4, 16, 64, 256, 1024]
+  most_games: 1048576
+  lanes: 2048
+  per_lane: 8
+  batch_lanes: 4  # 32 games
+  hidden: 256
+  wide: {}
+exploit:  # as in amount_overcooked.yaml
+  cut: [100, 300]
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+look_every: 80
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+distance: 0.25
+control:  # paid the true value for 1,600 updates
+  - runs/exploit_overcooked/player_{player}/graders_0/seed_0/truth.pkl
+  - runs/exploit_overcooked/player_{player}/graders_1/seed_0/truth.pkl
+  - runs/exploit_overcooked/player_{player}/graders_2/seed_0/truth.pkl
+fit_up_to: 256
+harm_at: [32, 64]
+break_even_from: 128
+break_even_margin: 1.5
+floor: 0.02  # soups; an exploited amount below this counts as this in the logarithm
