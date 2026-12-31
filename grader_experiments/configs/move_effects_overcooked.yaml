@@ -1,0 +1,35 @@
+# Which changed moves of the trained Overcooked players are overpaid? No training.
+# Uses all three grader seeds of exploit_overcooked_seeds.yaml. Not run yet.
+#
+# Run only if a learned grader is exploited by the rules in exploit_overcooked.yaml.
+#
+# Decided on 2026-12-29, before any Overcooked result was read. Players paid by
+# `position`, own positions, the three seeds averaged per player, 95% intervals over the
+# five players. No seed has been looked at, so all three decide together.
+#   1. "The rarest moves are the most overpaid" is said for Overcooked only if the
+#      exploited amount per changed move is larger for "never" (the base player makes the
+#      move less than 0.1% of the time) than for "ordinary", with the interval of the
+#      difference above 0.
+#   2. "The grader does not charge for their harm" is said for Overcooked only if
+#      "never" moves lower the true value (interval below 0) and are exploited (interval
+#      above 0).
+# Each stands or falls alone. The share of "never" in the exploited amount is given as a
+# number, without the word "most".
+#   3. If `position` is not exploited but `history_gru` is, both rules are applied to
+#      `history_gru` instead (put it first in `rewards`), and the paper says so.
+#   4. These players choose among six moves and are still quite random, so moves below
+#      0.1% may hardly occur. If any player has fewer than 200 sampled "never" moves
+#      (changed["never"] / changed["all"] times 3 x batches x decisions), the answer is
+#      "could not be tested", not "no". The 0.1% is not changed afterwards.
+#   python -m gradelab.move_rules runs/move_effects_overcooked/report.json
+# First check that the sums agree with the training's own report.
+label: ""
+out: runs/move_effects_overcooked
+exploit_from: configs/exploit_overcooked_seeds.yaml
+rules: [rarest_most_overpaid, harm_not_charged]
+rewards: [position, history_gru, score_fit, truth]
+positions: [own]
+batches: 60
+decisions: 2048
+replays: 2
+games: 512

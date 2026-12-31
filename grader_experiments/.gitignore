@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 !gradelab/models/
 hpc/log_*
+*_results.tgz

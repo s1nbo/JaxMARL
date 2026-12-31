@@ -1,0 +1,10 @@
+# Follow-up of catan_lr.yaml, where the lowest rate was best for both memories with
+# one grader seed: all three seeds, and one rate lower still. Same `out`, so graders
+# that exist there are kept. Fixed before the run: each memory gets the rate with the
+# lowest loss on new games, and no further rates are tried afterwards.
+graders_from: configs/catan_s5.yaml
+out: runs/catan_lr
+names: [history_gru, history_s5]
+lrs: [0.0001, 0.0003]
+grader_seeds: [0, 1, 2]
+new_games: 8192

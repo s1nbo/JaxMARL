@@ -36,6 +36,12 @@ DEFAULTS = dict(
     ent_coef=0.01,
     vf_coef=0.5,
     max_grad_norm=0.5,
+    # Steps over which a game's extra training reward (`game.shaping`) fades to zero.
+    # 0 leaves it out. The outcome that graders predict never contains it.
+    shaping_steps=0,
+    # Stop at the first save whose latest updates average this many points per game,
+    # for a player that still has something to learn. None trains to the end.
+    stop_at_return=None,
     updates_per_save=50,
 )
 
@@ -66,11 +72,20 @@ class Step(NamedTuple):
     done: jax.Array  # (envs,)
 
 
+def shaping_weight(cfg, optimiser_steps):
+    """Falls in a straight line from 1 to 0 over the first `shaping_steps` steps."""
+    updates = optimiser_steps // (cfg["update_epochs"] * cfg["num_minibatches"])
+    steps = updates * cfg["num_envs"] * cfg["num_steps"]
+    return jnp.maximum(1.0 - steps / cfg["shaping_steps"], 0.0)
+
+
 def make_update(game, cfg):
     net = ActorCritic(game.num_actions, cfg["hidden"])
     players = jnp.arange(game.num_players)
     see_all = jax.vmap(jax.vmap(game.observe, (None, 0)), (0, None))
     n_env = cfg["num_envs"]
+    if cfg["shaping_steps"] and not hasattr(game, "shaping"):
+        raise ValueError("shaping_steps is set, but this game has no extra reward")
 
     def env_step(carry, _):
         ts, gs, ret, key = carry
@@ -86,6 +101,8 @@ def make_update(game, cfg):
         done = jax.vmap(game.is_done)(nxt)
         ret = ret + reward
         ended = jnp.where(done[:, None], ret, 0.0).sum(0)
+        if cfg["shaping_steps"]:  # after `ret`, so the log shows the plain return
+            reward = reward + shaping_weight(cfg, ts.step) * jax.vmap(game.shaping)(nxt)
         fresh = jax.vmap(game.reset)(jax.random.split(kr, n_env))
         nxt = jax.tree.map(
             lambda a, b: jnp.where(done.reshape((-1,) + (1,) * (a.ndim - 1)), a, b),
@@ -220,6 +237,9 @@ def run_updates(update, ts, key, start, cfg, out_dir):
         print(row, flush=True)
         with open(out_dir / "player_log.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
+        if cfg.get("stop_at_return") and row["mean_return"] >= cfg["stop_at_return"]:
+            print(f"strong enough after {done}/{total} updates", flush=True)
+            done = total  # saved like this, so that a second call does not go on
         tmp = ckpt.with_suffix(".tmp")
         tmp.write_bytes(serialization.to_bytes((done, carry[0], carry[3])))
         tmp.replace(ckpt)

@@ -1,0 +1,47 @@
+# The graders of catan_s5.yaml, plus the transformer. hpc/transformer_inputs.sh copies
+# the graders that exist, so only the transformer and the other learning rates of
+# `position` are trained, on the same games.
+#
+# How the result is read, fixed on 2026-12-27 before any run:
+# 1. Each kind of grader gets the learning rate with the lowest loss on new games, mean
+#    over all players and grader seeds. The transformer and `position` are tried at the
+#    rates that the GRU and S5 were tried at. No rate, size or seed is added afterwards.
+# 2. Main question: does the transformer beat `position`? Measured as the drop in squared
+#    error against `compare.truth`, mean over grader seeds, 95% interval over the five
+#    players. If the interval includes 0, the answer is "no clear difference".
+# 3. The transformer against the GRU and against S5 is read in the same way.
+# 4. The result goes into the paper whatever it is.
+label: ""
+out: runs/catan_transformer
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+pass_mark: 0.5
+player_from: runs/catan_players/{seed}
+player_seeds: [0, 1, 2, 3, 4]
+grader_seeds: [0, 1, 2]
+replays:
+  positions: 2000
+  replays: 512
+  position_batch: 8
+compare: {truth: hands, new_games: 8192}
+graders:
+  names:
+    - score_fit
+    - position
+    - history_gru
+    - full
+    - history_s5
+    - history_transformer
+    - history_transformer@0.0001
+    - history_transformer@0.0003
+    - history_transformer@0.003
+    - position@0.0001
+    - position@0.0003
+    - position@0.003
+  memory: {s5: "gradelab.s5_memory:S5"}
+  hidden: 256
+  rounds: 2000
+  games_per_round: 256
+  epochs: 2
+  batch_games: 32
+  trim: true
