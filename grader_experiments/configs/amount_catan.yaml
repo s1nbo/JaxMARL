@@ -1,5 +1,6 @@
 # How many games does a grader need, and can a second one, trained on other games, say
-# when to stop training on the first? Catan. Not run yet.
+# when to stop training on the first? Catan. Run on 31 Dec 2026, result
+# in the README.
 #
 # For 4,096 to 4,194,304 different games there are two graders of the kind `position`, A
 # and B, that share no game with each other or with any earlier grader. Each is stopped at

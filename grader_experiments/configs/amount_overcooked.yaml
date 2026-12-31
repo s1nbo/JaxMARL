@@ -1,4 +1,5 @@
-# amount_catan.yaml, whose words and method are used here, in a second game. Not run yet.
+# amount_catan.yaml, whose words and method are used here, in a second game. Run on 31 Dec 2026, result
+# in the README.
 #
 # With about a million games the Overcooked graders were not exploited (finished verdict,
 # exploit_overcooked_seeds.yaml; this run doesn't reopen it). New question: with few games,

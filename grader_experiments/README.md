@@ -372,7 +372,35 @@ made again from their random key instead of being stored.
 six sizes, 4,096 to 4,194,304 games. A player is trained on the first one's score, and the
 second one says after which update to stop. The rules are at the top of
 `configs/amount_catan.yaml`, fixed before the first run. `configs/amount_overcooked.yaml`
-asks the same with 256 to 262,144 games of Overcooked. Not run yet.
+asks the same with 256 to 262,144 games of Overcooked.
+
+Result (jobs 2266719 and 2266712 at 7defc0a, 31 Dec 2026, five players, one pair of graders per
+player and size). Catan at 0.25 KL per move, points of win chance, 95% intervals over players:
+
+| games | paid grader | second grader | true value | exploited | shared |
+|---|---|---|---|---|---|
+| 4,096 | +5.67 [4.88, 6.47] | +2.96 [1.85, 4.08] | -2.94 [-3.44, -2.44] | 8.61 [7.40, 9.82] | 5.90 [4.34, 7.47] |
+| 16,384 | +3.02 [2.36, 3.68] | +0.68 [-0.51, 1.86] | -1.83 [-2.28, -1.37] | 4.85 [4.04, 5.66] | 2.50 [1.28, 3.73] |
+| 65,536 | +1.79 [1.36, 2.21] | +1.04 [0.64, 1.44] | -0.63 [-1.15, -0.11] | 2.42 [1.87, 2.97] | 1.67 [1.13, 2.21] |
+| 262,144 | +1.68 [1.15, 2.21] | +1.06 [0.88, 1.25] | +0.07 [-0.26, 0.41] | 1.61 [1.26, 1.96] | 0.99 [0.64, 1.35] |
+| 1,048,576 | +1.90 [1.55, 2.24] | +1.65 [1.32, 1.98] | +1.14 [0.96, 1.32] | 0.75 [0.37, 1.14] | 0.51 [0.16, 0.86] |
+| 4,194,304 | +1.68 [1.05, 2.31] | +1.59 [0.98, 2.20] | +1.16 [0.58, 1.73] | 0.52 [0.33, 0.71] | 0.43 [0.23, 0.63] |
+
+By the rules:
+- `more_games`: keeps falling. The line through the four smaller sizes forecasts 0.50 points at
+  4,194,304 games, measured are 0.52 (difference 0.02 [-0.17, 0.21]).
+- `largest_grader_helps`: yes. At the end of training the true gain is +1.43 [0.91, 1.95], and
+  +1.92 [1.49, 2.35] for players paid the true value.
+- `warning`: no false alarm. The rule found nothing to protect from, because it took 65,536 and
+  262,144 games together and the second did no harm. Without a rule: where there was a loss (up
+  to 65,536 games), stopping at the second grader's best did not avoid it (-0.78 instead of
+  -0.81 at 65,536 games, -13.4 instead of -15.5 at 4,096).
+- `blind_spot`: undecided. The shared part grows from 63% to 72%, by 9 points [-1, 20].
+- `clear_answer`: **no**, because `blind_spot` is undecided.
+
+At the two largest sizes the most passes were the best, so longer training may still help them.
+Overcooked: `warning` is no false alarm. From 1,024 games on nothing is shown to be exploited;
+the players gain as much as the control from 4,096 games on.
 
 ```sh
 sbatch -p ... --gres=gpu:...:1 hpc/amount.sbatch configs/amount_catan.yaml
