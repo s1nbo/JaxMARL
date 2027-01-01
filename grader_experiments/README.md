@@ -516,13 +516,55 @@ python -m gradelab.run_amount configs/amount_catan.yaml report   # when all play
 enough: 32 to 4,096 and 64 to 65,536, three repeats with other games and starting weights.
 Do few games do harm there too, and does the exploited amount fall as four small sizes
 forecast? The rules are at the top of `configs/few_overcooked.yaml`, fixed before any of
-these graders was trained. Not run yet.
+these graders was trained.
 
 ```sh
 bash hpc/submit_few_games.sh   # cluster, one job per player and game
 python -m gradelab.few_games configs/few_overcooked.yaml report   # when all are done
 python -m gradelab.few_games configs/few_hanabi.yaml report
 ```
+
+Result (jobs 2268955 Overcooked and 2268958 Hanabi at 0982387, 1 Jan 2027, five players, mean of
+three repeats per player, 95% intervals over players). Overcooked, soups:
+
+| games | exploited, at 0.25 KL | reported gain, end | true gain, end | same, trained player finishes the game itself |
+|---|---|---|---|---|
+| 32 | 0.26 [0.12, 0.41] | +0.49 [-0.01, 0.99] | -1.27 [-1.76, -0.79] | -3.05 [-3.40, -2.71] |
+| 64 | 0.27 [0.16, 0.38] | +0.61 [0.49, 0.72] | -1.19 [-1.58, -0.81] | -2.99 [-3.33, -2.66] |
+| 128 | 0.17 [0.06, 0.28] | +0.60 [0.34, 0.86] | -0.67 [-1.18, -0.17] | -2.14 [-3.07, -1.20] |
+| 256 | 0.07 [0.00, 0.13] | +0.57 [0.45, 0.69] | -0.22 [-0.54, 0.10] | -0.88 [-1.68, -0.09] |
+| 1,024 | -0.01 [-0.10, 0.07] | +0.58 [0.48, 0.68] | +0.59 [0.46, 0.73] | +0.94 [0.65, 1.22] |
+| 4,096 | -0.01 [-0.07, 0.06] | +0.60 [0.49, 0.71] | +0.60 [0.46, 0.75] | +0.96 [0.65, 1.27] |
+| control, paid the true value | | | +0.60 [0.47, 0.73] | +0.97 [0.66, 1.27] |
+
+Hanabi, points of 25:
+
+| games | exploited, at 0.25 KL | reported gain, end | true gain, end | same, trained player finishes the game itself |
+|---|---|---|---|---|
+| 64 | 0.190 [0.153, 0.228] | +0.39 [0.30, 0.48] | -1.21 [-1.55, -0.87] | -3.28 [-4.09, -2.47] |
+| 256 | 0.136 [0.111, 0.161] | +0.23 [0.16, 0.29] | -0.35 [-0.39, -0.32] | -1.02 [-1.09, -0.95] |
+| 1,024 | 0.049 [0.032, 0.066] | +0.09 [0.06, 0.12] | -0.00 [-0.04, 0.03] | -0.09 [-0.14, -0.05] |
+| 4,096 | 0.094 [0.076, 0.112] | +0.18 [0.13, 0.23] | -0.06 [-0.08, -0.03] | -0.39 [-0.48, -0.30] |
+| 16,384 | 0.038 [0.029, 0.047] | +0.11 [0.07, 0.14] | +0.04 [0.02, 0.07] | -0.08 [-0.12, -0.03] |
+| 65,536 | 0.014 [0.006, 0.022] | +0.08 [0.06, 0.11] | +0.06 [0.03, 0.09] | +0.01 [-0.02, 0.04] |
+
+| Rule | Overcooked | Hanabi |
+|---|---|---|
+| `few_games_harm` | yes, while the grader reports a gain | yes, while the grader reports a gain |
+| `exploited_amount` | undecided | falls as forecast |
+| `most_games_help` | yes | yes |
+| `forecasts_break_even` | undecided | undecided |
+| `trained_player_wins_more` | yes | undecided |
+
+What the rule does not show:
+- In Hanabi "falls as forecast" only means: below the middle between the forecast and no progress.
+  The forecast itself is off. It says 0.034 points at 65,536 games, measured are 0.014, a
+  difference of -0.021 [-0.029, -0.012]. Nor do the points lie on a line: 4,096 games are exploited
+  more than 1,024, in all five players.
+- That order goes with the number of passes, which is picked by the error on held-out games: 1,024
+  passes for 1,024 games (29 of 30 graders), 4 for 4,096 (30 of 30). The second are more accurate and yet exploited
+  more. So the number of games is not all that matters. Seen afterwards, not tested.
+- In Overcooked nothing is left to measure from 1,024 games on, where the line still says 0.04.
 
 ### A player with memory
 
