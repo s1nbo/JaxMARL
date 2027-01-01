@@ -1,0 +1,51 @@
+# The trained player loses a second time when it finishes the game itself (who_finishes.yaml).
+# In Catan nothing after step 160 was ever graded, and a game of the base player lasts 205
+# steps on average. Does the second loss go away if later moments are graded too?
+#
+# The same graders and base players as before, and new players trained on them. One thing is
+# changed: the graded moment is drawn from steps 40 to 240 instead of 40 to 160. As before, a
+# game that ends before its moment is paid by its real result. With the base players that is 22%
+# of games instead of 3%, and 4% of all steps lie after the last moment instead of 24% (1,536
+# games of three base players, computed before these rules).
+#
+# Old and new players are then measured on the same new games, in the same way: graded at steps
+# 40 to 160, words as in who_finishes.yaml (after = what is lost if the trained player finishes
+# the game instead of the base player, own = its gain if it finishes every game itself).
+#
+# Rules of 1 Jan 2027, before any player was trained this way. Units are the five base players,
+# 95% intervals. Main sizes are 65,536 and 262,144 games, graders of the first Catan run.
+#
+#   1. second_loss (main question). After of the new players against after of the old ones,
+#      averaged over the main sizes: "mostly gone" if it is below half, "smaller" if it is only
+#      shown to be below, "not smaller" if it is above, otherwise "undecided".
+#   2. better_itself. Own of the new players minus own of the old ones, main sizes: "yes" above
+#      0, "no" below. A smaller second loss alone could also come from a worse first half.
+#   3. wins_more_itself. Own of the new players with graders of 4,194,304 games, averaged over
+#      the graders of both Catan runs: "yes" above 0, "no" below. With the old players this
+#      was not shown: +0.12 [-0.63, 0.86].
+#   Without a rule: how much the graders are fooled at the moments the new players were paid
+#   for (steps 40 to 240), and every other number.
+#
+# Expected (a guess): "smaller", not "mostly gone". Late moves are now trained, but on graders
+# that can be fooled there too.
+#
+# The answer goes into the paper whatever it says, as one sentence or one small table. No other
+# range of moments, size or seed is tried afterwards to change it.
+#
+# What it can't show: whether a change comes from grading later moments or from the larger
+# share of real results, other games, other base players, or how players paid the true value
+# would do with later moments (not trained, for lack of time).
+#
+# Seen before: all of job 2274762. After was 2.75 points at the main sizes of the first run.
+#
+# Needs runs/catan_players, runs/amount_catan, runs/amount_catan_repeat and their control.
+out: runs/late_grading_catan
+runs:
+  first: {config: configs/amount_catan.yaml, sizes: [65536, 262144, 4194304]}
+  repeat: {config: configs/amount_catan_repeat.yaml, sizes: [4194304]}
+players: [0, 1, 2, 3, 4]
+cut: [40, 240]
+eval_every: 400  # updates between two savings, only for the log
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
+main_sizes: [65536, 262144]
+largest: 4194304
