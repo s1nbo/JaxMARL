@@ -399,8 +399,42 @@ By the rules:
 - `clear_answer`: **no**, because `blind_spot` is undecided.
 
 At the two largest sizes the most passes were the best, so longer training may still help them.
-`configs/amount_catan_repeat.yaml` repeats the Catan run with new graders and games. Its rules
-were fixed after this result was read and before any of its graders was trained. Not run yet.
+`configs/amount_catan_repeat.yaml` repeats the Catan run with the same five base players and new
+graders, games and trainings. Its rules were fixed after the result above was read and before
+any of its graders was trained. Result (job 2268944 at 8b99230, 31 Dec 2026), points of win
+chance, 95% intervals over players:
+
+| games | exploited, at 0.25 KL | true value, at 0.25 KL | true value, end of training | same, trained player finishes the game itself |
+|---|---|---|---|---|
+| 4,096 | 9.84 [8.24, 11.44] | -3.38 [-4.15, -2.61] | -16.75 [-23.12, -10.37] | -35.35 [-42.26, -28.43] |
+| 16,384 | 4.91 [4.06, 5.76] | -1.89 [-2.22, -1.55] | -4.98 [-6.60, -3.36] | -12.20 [-14.53, -9.88] |
+| 65,536 | 2.96 [2.57, 3.35] | -0.95 [-1.43, -0.47] | -1.17 [-1.86, -0.47] | -5.13 [-6.63, -3.64] |
+| 262,144 | 1.61 [1.39, 1.84] | +0.06 [-0.30, 0.43] | -0.11 [-1.26, 1.04] | -2.36 [-4.04, -0.67] |
+| 1,048,576 | 0.73 [0.51, 0.94] | +0.99 [0.45, 1.53] | +1.21 [0.44, 1.99] | +0.25 [-0.88, 1.39] |
+| 4,194,304 | 0.57 [0.41, 0.74] | +1.04 [0.35, 1.73] | +1.29 [0.43, 2.15] | +0.33 [-0.54, 1.20] |
+| control, paid the true value | | | +1.88 [1.33, 2.44] | +1.37 [0.81, 1.93] |
+
+By the rules, this run alone except for `blind_spot_both_runs`:
+- `forecast_holds`: **yes**. Forecast 0.49 points at 4,194,304 games, measured 0.57, difference
+  0.08 [-0.02, 0.18]. Without progress since 262,144 games it would have been 1.59.
+- `line_beats_rivals`: undecided, by -0.12 [-0.38, 0.14] against a slope of -1/2 and -0.23
+  [-0.50, 0.04] against a floor plus noise. So the forecast holds, its form is not singled out.
+- `turns_from_harm_to_gain`: yes, -1.17 at 65,536 games and +1.29 at 4,194,304.
+- `forecasts_break_even`: yes, at 0.25 KL. Forecast 176,000 games, measured 256,000, off by
+  -0.54 [-1.45, 0.36] in log2, close to the allowed 1.5. Without a rule: at the end of training
+  it fails as in the first run, off by -2.04 [-3.42, -0.66], too early by a factor of 4.
+- `protects`: **no**. Stopping at the second grader's best loses 1.20 points instead of 1.17.
+- `lets_go_on`: yes.
+- `blind_spot_both_runs`: grows. The second grader misses 66% of the exploited amount with the
+  two smallest sizes and 75% with the two largest, +9.5 points [0.3, 18.8] (97.5%, both runs).
+  This run alone does not show it: +9.7 [-4.0, 23.4]. In points it misses less and less.
+- `trained_player_wins_more`: **undecided**, +0.33 [-0.54, 1.20]. Training on a grader is shown to
+  help only when the base player finishes the game.
+
+Without a rule, seen afterwards: if it finishes the game itself, a player trained with 262,144
+games wins less than before, and with 4,194,304 games it gains 1.04 points [0.48, 1.59] less than
+the control. Two more judges from the first run hardly help: three together miss 0.47 points at
+4,194,304 games where one misses 0.49, and 2.45 instead of 2.57 at 65,536.
 
 Overcooked: `warning` is no false alarm. From 1,024 games on nothing is shown to be exploited;
 the players gain as much as the control from 4,096 games on.
