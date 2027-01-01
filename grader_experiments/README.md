@@ -656,6 +656,10 @@ What this does not show:
 - Seen afterwards, without a rule: the same graders fool the new players by about half as much
   (1.31 against 2.85 at the main sizes). With 262,144 games and later moments the player itself
   does better than with 4,194,304 games and the old moments, by 0.44 [0.21, 0.67], in one run.
+- Real results cost finished games too. A training plays 3.3 million games. About 22% of them,
+  0.7 million, now end before the graded moment, against about 0.1 million before (share of the
+  base player's games). So the comparison above is about 1.0 against 4.3 million finished games,
+  not 16 times fewer.
 
 ### A player with memory
 
