@@ -51,7 +51,9 @@ parts:  # in this order, so that the main question is answered first
   catan_repeat: configs/amount_catan_repeat.yaml
   overcooked: configs/few_overcooked.yaml
   hanabi: configs/few_hanabi.yaml
-measure: {eval_games: 65536, eval_batch: 2048, eval_replays: 8}
+# As many games as in the runs themselves. The first version of this file said 65,536; changed
+# before anything was measured, to keep the job at about 3 GPU hours.
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
 main_sizes: [65536, 262144]
 fooled_sizes:  # for rule 3
   catan: [65536, 262144]
