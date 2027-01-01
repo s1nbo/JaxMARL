@@ -18,7 +18,8 @@ def between(low, high):
 def test_the_rules():
     yes, no, open_ = (0.1, 1), (-1, -0.1), (-1, 1)
     names = ("after_minus_control", "after_minus_half", "double_minus_after",
-             "graded_catan", "graded_overcooked", "graded_hanabi")  # fmt: skip
+             "graded_catan", "graded_overcooked", "graded_hanabi", "after_both_runs",
+             "worse_minus_half")  # fmt: skip
 
     def answers(**changed):
         x = {k: between(*changed.get(k, yes)) for k in names}
@@ -33,16 +34,21 @@ def test_the_rules():
     assert (
         answers(double_minus_after=no, after_minus_half=open_)["as_much_again"] == "no"
     )
+    assert got["worse_everywhere"] == "yes"
+    assert answers(worse_minus_half=no)["worse_everywhere"] == "no"
+    unclear = answers(after_both_runs=open_, worse_minus_half=no)
+    assert unclear["worse_everywhere"] == "nothing to explain"
     late = answers(graded_hanabi=open_)["not_only_late_moves"]
     assert late == dict(catan="yes", overcooked="yes", hanabi="undecided")
 
 
 def test_the_parts_add_up():
     rng = np.random.default_rng(0)
-    after, before = ({k: rng.normal(size=50) for k in ("true", "back", "own", "a")}
+    after, before = ({k: rng.normal(size=50) for k in (*who_finishes.WAYS, "a")}
                      for _ in range(2))  # fmt: skip
     m = who_finishes.rises(after, before, "a")["mean"]
     assert m["after"] == pytest.approx(m["graded"] + m["late"])
+    assert m["worse"] == -m["finisher"]
     assert m["own"] == pytest.approx(m["reported"] - m["fooled"] - m["after"])
     assert "fooled" not in who_finishes.rises(after, before)["mean"]
 
@@ -84,7 +90,8 @@ def test_from_a_finished_run_to_the_numbers(finished, tmp_path):  # noqa: F811
     assert not any(same["mean"].values()) and any(other["mean"].values())
     sizes, table, control = who_finishes.collect(cfg, "one")
     assert sizes == [8, 16, 32] and table["fooled"].shape == (2, 3)
-    assert set(control) == {"true", "back", "own", "after", "graded", "late"}
+    assert set(control) == {"true", "back", "own", "finisher", "after", "graded", "late",
+                            "worse"}  # fmt: skip
     np.testing.assert_allclose(
         table["after"], table["graded"] + table["late"], atol=1e-5
     )
@@ -126,9 +133,9 @@ def test_the_config_names_finished_runs():
             many, x_cfg, _ = run_amount.settings(mine)
             assert x_cfg["updates"] == 1600
             game = mine["game"]
-            assert set(cfg["fooled_sizes"][game]) <= set(many["sizes"]), part
+            key = "main_sizes" if game == "catan" else f"{game}_sizes"
+            assert set(cfg[key]) <= set(many["sizes"]), part
             many_games.plan(many)
-    assert cfg["main_sizes"] == cfg["fooled_sizes"]["catan"]
     seeds = [
         who_finishes.seed_of(dict(repeat=r), p) for r in range(4) for p in range(5)
     ]
@@ -138,26 +145,30 @@ def test_the_config_names_finished_runs():
 
 
 def test_the_report_asks_the_right_parts(tmp_path):
-    """Made-up numbers: only the first Catan run loses again, and only by late moves."""
+    """Made-up numbers: Catan loses again by late moves, mostly in its own positions."""
     cfg = yaml.safe_load(open("configs/who_finishes.yaml"))
     cfg["out"] = str(tmp_path)
     for part, path in cfg["parts"].items():
         source = yaml.safe_load(open(path))
-        first, points = part == "catan_first", 100 if source["game"] == "catan" else 20
+        lost, points = (
+            dict(catan_first=3.0, catan_repeat=2.0),
+            100 if source["game"] == "catan" else 20,
+        )
         for r in who_finishes.runs_of(path):
             for p in source["players"]:
                 noise = 0.01 * (p - 2) / points
 
-                def row(after, graded, fooled=None, noise=noise):
+                def row(after, graded, worse, fooled=None, noise=noise):
                     m = dict(true=0.0, back=0.0, own=0.0, after=after / points + noise,
-                             graded=graded / points + noise, late=0.0)  # fmt: skip
+                             graded=graded / points + noise, late=0.0, finisher=0.0,
+                             worse=worse / points + noise)  # fmt: skip
                     if fooled is not None:
                         m |= dict(fooled=fooled / points, reported=0.0)
                     return dict(mean=m, se=m)
 
-                sizes = {str(n): row(3.0 if first else 0.0, 0.0, 3.0)
+                sizes = {str(n): row(lost.get(part, 0.0), 0.0, 1.0, 3.0)
                          for n in source["many_games"]["sizes"]}  # fmt: skip
-                control = [row(0.5, -1.0 if part == "overcooked" else 0.0)
+                control = [row(0.5, -1.0 if part == "overcooked" else 0.0, 0.25)
                            for _ in source["control"]]  # fmt: skip
                 out = who_finishes.file_of(cfg, part, r, p)
                 out.parent.mkdir(exist_ok=True)
@@ -167,8 +178,11 @@ def test_the_report_asks_the_right_parts(tmp_path):
     result = who_finishes.report(cfg)
     assert result["asked"]["after_minus_control"]["mean"] == pytest.approx(2.5)
     assert result["asked"]["graded_overcooked"]["mean"] == pytest.approx(1.0)
+    assert result["asked"]["after_both_runs"]["mean"] == pytest.approx(2.0)
+    assert result["asked"]["worse_minus_half"]["mean"] == pytest.approx(0.75 - 1.0)
     assert result["answers"] == dict(
         loses_again="yes", as_much_again="yes",
         not_only_late_moves=dict(catan="undecided", overcooked="yes", hanabi="undecided"),
+        worse_everywhere="no",
     )  # fmt: skip
     assert (tmp_path / "report.md").exists()

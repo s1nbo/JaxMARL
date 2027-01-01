@@ -10,6 +10,8 @@
 #   own      = the trained player finishes the game itself
 #   fooled = reported - true,  after = true - own = (true - back) + (back - own)
 #                                              graded part      late part
+# And one more game with the same luck, in which the base player reaches the position:
+#   worse    = what is lost there if the trained player finishes instead of the base player
 #
 # Rules of 1 Jan 2027, before any of these measurements was made. Units are the five base
 # players (repeats of one player are averaged first), 95% intervals. Main sizes in Catan are
@@ -28,6 +30,17 @@
 #      without a control, because its control players were not kept for 1,600 updates.
 #      "no" only says that the loss lies in the late part. Without a "yes" in Catan the paper
 #      must say that the second loss may come from moves that were never graded.
+#   4. worse_everywhere (both Catan runs averaged for each player, main sizes, minus the
+#      control on both sides). Is more than half of the second loss also there when the BASE
+#      player reached the position? "yes" if worse is above half of after: training made the
+#      player a worse finisher in general. "no" if below half: most of the loss needs the
+#      positions that the trained player reached itself, so progress up to the graded moment
+#      depends on who goes on. Not asked ("nothing to explain") if after minus the control is
+#      not above 0 in both runs together. It does not decide whether the point goes into the
+#      paper, rule 1 does. Added the same day, before anything was measured, on the advice of
+#      a review that Sinan got from another AI agent. Liu and Qian (arXiv 2609.19636) cross
+#      two starting and two finishing players in the same way, for training on true success.
+#   The other sizes and games are reported without a rule.
 #
 # Seen before these rules:
 #   - own finish of the Catan repeat, Overcooked and Hanabi (jobs 2268944, 2268955, 2268958).
@@ -39,7 +52,7 @@
 #     [-4.3, 3.1]). The others were not, and they are not used here.
 #   - 60 older Catan runs with 512,000 games, where the trained player loses 2.5 to 3.2 points
 #     if it finishes the game itself and about 0 otherwise. They share the base players.
-#   - back was never measured anywhere.
+#   - back and worse were never measured anywhere.
 #
 # What it can't show: other base players (the two Catan runs share all five), other kinds of
 # graders, or what would happen if later steps were graded too.
@@ -55,7 +68,5 @@ parts:  # in this order, so that the main question is answered first
 # before anything was measured, to keep the job at about 3 GPU hours.
 measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
 main_sizes: [65536, 262144]
-fooled_sizes:  # for rule 3
-  catan: [65536, 262144]
-  overcooked: [32, 64, 128, 256]
-  hanabi: [64, 256]
+overcooked_sizes: [32, 64, 128, 256]  # where the graders were fooled, for rule 3
+hanabi_sizes: [64, 256]

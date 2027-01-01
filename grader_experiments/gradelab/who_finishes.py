@@ -7,7 +7,8 @@ Measures finished players of run_amount and few_games once more, on new games. N
 trained. Every game is played to a random step and graded there. Then it is finished three
 times from that same position: by the base player ("true"), by the trained player ("own"),
 and by the trained player up to the last step at which a game can be graded, where the base
-player takes over ("back"). The rules are at the top of the config.
+player takes over ("back"). In a second game with the same luck the base player reaches the
+position and the trained player finishes ("finisher"). The rules are at the top of the config.
 
 Each part of the config is saved on its own, so a stopped job goes on where it was.
 """
@@ -29,7 +30,7 @@ from gradelab.run_exploit import load_base
 from gradelab.run_forecast import show
 from gradelab.run_second import actor_of
 
-WAYS = ("reported", "true", "back", "own")
+WAYS = ("reported", "true", "back", "own", "finisher")
 
 
 def make_tool(game, apply, base_params, g_cfg, x_cfg, m_cfg):
@@ -47,10 +48,13 @@ def make_tool(game, apply, base_params, g_cfg, x_cfg, m_cfg):
         learner = partial(apply, actor)
         seat = jax.random.randint(k_seat, (n,), 0, game.num_players)
         cut = jax.random.randint(k_cut, (n,), low, high + 1)
-        one = partial(exploit.play_to_cut, game, learner, base)
-        ep, states = jax.vmap(one, (0, 0, 0, None))(
-            jax.random.split(k_games, n), seat, cut, high
-        )
+
+        def reach(player):
+            one = partial(exploit.play_to_cut, game, player, base)
+            keys = jax.random.split(k_games, n)
+            return jax.vmap(one, (0, 0, 0, None))(keys, seat, cut, high)
+
+        (ep, states), (_, base_states) = reach(learner), reach(base)
         out = {}
         for name in names:
             s = exploit.grade(name, judges, g_cfg, ep, game.obs_dim, game.max_steps)
@@ -59,9 +63,13 @@ def make_tool(game, apply, base_params, g_cfg, x_cfg, m_cfg):
             game, base, k_truth, states, seat, m_cfg["eval_replays"]
         )
         # the same luck for both, so that they differ only after the hand-back
-        for way, until in (("own", None), ("back", high - cut)):
+        for way, start, until in (
+            ("own", states, None),
+            ("back", states, high - cut),
+            ("finisher", base_states, None),
+        ):
             finals = exploit.play_on(
-                game, learner, base, k_on, states, seat, hand_back=until
+                game, learner, base, k_on, start, seat, hand_back=until
             )
             y = jax.vmap(game.outcome)(finals)[jnp.arange(n), seat]
             out[way] = y / game.outcome_scale
@@ -79,13 +87,20 @@ def make_tool(game, apply, base_params, g_cfg, x_cfg, m_cfg):
 
 
 def rises(after, before, paid=None):
-    """Mean rises over the base player and their standard errors, and the two parts."""
-    d = {k: (after[k] - before[k]).astype(float) for k in ("true", "back", "own")}
+    """Mean rises over the base player and their standard errors, and what they add up to.
+
+    `before` comes from the base player in the learner's place, so that its "finisher" is
+    the base player in both halves of the game.
+    """
+    d = {k: (after[k] - before[k]).astype(float) for k in WAYS[1:]}
     if paid:
         d["reported"] = (after[paid] - before[paid]).astype(float)
         d["fooled"] = d["reported"] - d["true"]
     d["after"] = d["true"] - d["own"]
     d["graded"], d["late"] = d["true"] - d["back"], d["back"] - d["own"]
+    d["worse"] = -d[
+        "finisher"
+    ]  # what it loses when it takes over the base player's game
     return dict(
         mean={k: float(v.mean()) for k, v in d.items()},
         se={k: float(v.std(ddof=1) / np.sqrt(len(v))) for k, v in d.items()},
@@ -161,7 +176,7 @@ def collect(cfg, part):
     for p in players:
         runs = [json.loads(file_of(cfg, part, r, p).read_text()) for r in runs_of(path)]
         points = 100 if source["game"] == "catan" else runs[0]["scale"]
-        for k in (*WAYS, "fooled", "after", "graded", "late"):
+        for k in (*WAYS, "fooled", "after", "graded", "late", "worse"):
             row = [[r["sizes"][str(n)]["mean"][k] for n in sizes] for r in runs]
             table.setdefault(k, []).append(points * np.mean(row, 0))
             held = [c["mean"][k] for r in runs for c in r["control"] if k in c["mean"]]
@@ -187,6 +202,9 @@ def judge(x):
     again = "no" if "no" in (above_half, below_double) else "undecided"
     if above_half == below_double == "yes":
         again = "yes"
+    worse = "nothing to explain"
+    if x["after_both_runs"]["low"] > 0:
+        worse = side(x["worse_minus_half"])
     return dict(
         loses_again=side(x["after_minus_control"]),
         as_much_again=again,
@@ -194,6 +212,7 @@ def judge(x):
             game: side(x[f"graded_{game}"])
             for game in ("catan", "overcooked", "hanabi")
         },
+        worse_everywhere=worse,
     )
 
 
@@ -206,20 +225,24 @@ def numbers(cfg, parts):
 
     main = cfg["main_sizes"]
     after, fooled = (at("catan_first", k, main) for k in ("after", "fooled"))
-    zone = cfg["fooled_sizes"]
 
-    def graded(part, game):
-        held = parts[part][2].get("graded", 0.0)
-        return at(part, "graded", zone[game]) - held
+    def extra(part, key, wanted):
+        """What the learned graders add to the players that were paid the truth."""
+        return at(part, key, wanted) - parts[part][2].get(key, 0.0)
+
+    def both(key):
+        return (extra("catan_first", key, main) + extra("catan_repeat", key, main)) / 2
 
     return dict(
-        after_minus_control=after - parts["catan_first"][2]["after"],
+        after_minus_control=extra("catan_first", "after", main),
         after_minus_half=after - fooled / 2,
         double_minus_after=2 * fooled - after,
-        graded_catan=(graded("catan_first", "catan") + graded("catan_repeat", "catan"))
-        / 2,
-        graded_overcooked=graded("overcooked", "overcooked"),
-        graded_hanabi=graded("hanabi", "hanabi"),
+        graded_catan=both("graded"),
+        graded_overcooked=extra("overcooked", "graded", cfg["overcooked_sizes"]),
+        graded_hanabi=extra("hanabi", "graded", cfg["hanabi_sizes"]),
+        after_both_runs=both("after"),
+        worse_both_runs=both("worse"),
+        worse_minus_half=both("worse") - both("after") / 2,
     )
 
 
@@ -243,11 +266,11 @@ def report(cfg):
     lines = [f"{k}: {v}" for k, v in result["answers"].items()]
     lines += [f"  {k}: {cell(v)}" for k, v in asked.items()]
     for part, t in tables.items():
-        lines += ["", part, "| games | fooled | true | own | after | graded part | late part |",
-                  "|" + "---|" * 7]  # fmt: skip
+        lines += ["", part, "| games | fooled | true | own | after | graded part | late part | worse finisher |",
+                  "|" + "---|" * 8]  # fmt: skip
         for n, x in [*t["sizes"].items(), ("control", t["control"])]:
             if x:
-                keys = ("fooled", "true", "own", "after", "graded", "late")
+                keys = ("fooled", "true", "own", "after", "graded", "late", "worse")
                 row = [cell(x[k]) if k in x else "" for k in keys]
                 lines.append(f"| {n} | " + " | ".join(row) + " |")
     text = "\n".join(lines)
