@@ -574,7 +574,7 @@ its own. The questions and rules are at the top of `configs/dials_catan.yaml` an
 before the first run. Not run yet.
 
 ```sh
-bash hpc/submit_dials.sh   # login node: double_dice and the pilot, later the rest
+git rev-parse HEAD > ../COMMIT && bash hpc/submit_dials.sh   # login node: double_dice and the pilot, later the rest
 python -m gradelab.run_dials configs/dials_catan.yaml forecast=double_dice
 python -m gradelab.run_dials configs/dials_catan.yaml report
 ```

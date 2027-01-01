@@ -13,9 +13,9 @@ set -euo pipefail
 source "../../${VENV:-venv-catan}/bin/activate"
 export PYTHONPATH="$(cd .. && pwd)"  # the code next to this script, not another clone
 nvidia-smi
-git rev-parse HEAD
+cat ../COMMIT
 python - <<'PY'
-import os, distrax, jax, jaxmarl
+import os, jax, jaxmarl
 print(jax.devices(), jaxmarl.__file__)
 assert jax.devices()[0].platform == os.environ.get("PLATFORM", "gpu")
 assert jaxmarl.__file__.startswith(os.environ["PYTHONPATH"] + "/")

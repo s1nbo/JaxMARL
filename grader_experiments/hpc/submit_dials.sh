@@ -23,10 +23,12 @@ echo "finished: $(ls $out/double_dice/player_*/measured.pkl 2>/dev/null | wc -l)
     "$(ls $out/*/player_0/trial.json 2>/dev/null | wc -l) of 6 in the pilot," \
     "$(ls $out/*/player_*/measured.pkl 2>/dev/null | wc -l) of 35 in all"
 source "../../${VENV:-venv-catan}/bin/activate" || stop "no Python environment"
-python -c "import importlib.util as u, sys; sys.exit(u.find_spec('distrax') is None)" </dev/null ||
-    stop "distrax is missing in the Python environment. Send this output to Claude"
+for name in jax flax optax yaml; do
+    python -c "import importlib.util as u, sys; sys.exit(u.find_spec('$name') is None)" </dev/null ||
+        stop "$name is missing in the Python environment"
+done
 export PYTHONPATH="$(cd .. && pwd)"
-git rev-parse HEAD
+echo "code: $(cat ../COMMIT)"
 
 # The GPU type on which a task should end first, by the cluster's own estimate of the
 # start. Hours and limits are for the longest task.
@@ -72,7 +74,7 @@ for i in 1 2 3 4 5 6; do
     # a version whose player failed is not simply tried again
     if grep -s '"good_enough": false' $here/facts.json; then
         cat $here/facts.json
-        stop "the pilot's player of ${versions[$i]} did not learn. Send this output to Claude"
+        stop "the pilot's player of ${versions[$i]} did not learn, see the numbers above"
     fi
     open="$open,$((5 * i))"
 done
@@ -90,7 +92,7 @@ else
     # few cores, or JAX starts more threads than the login node allows
     cores=$(taskset -pc $$ | sed 's/.*: //' | tr ',' '\n' | sed 's/-.*//' | head -n 2 | paste -sd,)
     JAX_PLATFORMS=cpu nice taskset -c "$cores" python -m gradelab.run_dials $config check \
-        </dev/null || stop "the check after the pilot is not fine. Send this output to Claude"
+        </dev/null || stop "the check after the pilot is not fine, see the lines above"
     tasks=$(cat $out/tasks.txt)
     if [ -n "$tasks" ]; then
         echo "the rest:"

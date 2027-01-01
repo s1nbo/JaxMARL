@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
+from flax import serialization
 from gradelab import exploit, many_games, run, run_dials
 
 CFG = yaml.safe_load(open("configs/dials_catan.yaml"))
@@ -200,3 +201,30 @@ def test_training_stops_at_the_distance_and_can_go_on(tmp_path, stop_at, updates
             > saved["rows"][0]["kl_per_move"]
         )
         assert go(None)["done"] == 4
+
+
+def test_players_train_the_same_without_distrax(tmp_path, monkeypatch):
+    """The cluster's environment has no distrax. The real game's players were made with it."""
+    import importlib.util
+
+    pytest.importorskip("distrax")
+    from gradelab import train_catan_players as T
+
+    cfg = yaml.safe_load(open("configs/dials_test.yaml"))
+    find, saved = importlib.util.find_spec, []
+    for missing in (None, "distrax"):
+        folder = tmp_path / str(missing)
+        c = {**cfg, "player_from": str(folder)}
+        with monkeypatch.context() as m:
+            m.setattr(importlib.util, "find_spec",
+                      lambda name, *a: None if name == missing else find(name, *a))  # fmt: skip
+            script = T.load_script()
+        ours = script.distrax.__dict__.get("Categorical") is T.Categorical
+        assert ours == (missing is not None)
+        script.train(T.settings(c, 0))
+        raw = (folder / "checkpoint.msgpack").read_bytes()
+        saved.append(serialization.msgpack_restore(raw)["1"]["params"])
+    import jax
+
+    jax.tree.map(lambda a, b: np.testing.assert_allclose(a, b, atol=1e-5), *saved)
+    print(jax.tree.map(lambda a, b: float(abs(a - b).max()), *saved))
