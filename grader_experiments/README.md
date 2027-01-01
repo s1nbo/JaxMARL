@@ -567,6 +567,52 @@ What the rule does not show:
   more. So the number of games is not all that matters. Seen afterwards, not tested.
 - In Overcooked nothing is left to measure from 1,024 games on, where the line still says 0.04.
 
+### Who finishes the game
+
+Everywhere above, the true value lets the base player finish the game. `gradelab.who_finishes`
+lets the trained player finish too, on new games, for the finished players of both Catan runs,
+Overcooked and Hanabi. Nothing is trained. Rules: top of `configs/who_finishes.yaml`, fixed
+before anything was measured (ad07d19, rule 4 in e0f2e69). Job 2274762 at e0f2e69, five base
+players, 32,768 games and 8 replays each, 95% intervals.
+
+```sh
+bash hpc/submit_who_finishes.sh   # cluster, one job per player, 40 minutes on an A100
+python -m gradelab.who_finishes configs/who_finishes.yaml report
+```
+
+| Rule | Answer | Number |
+|---|---|---|
+| `loses_again` (first Catan run) | yes | 2.08 [1.63, 2.52] points more than the control |
+| `as_much_again` (first Catan run) | yes | loses 2.75, the grader is fooled by 2.83 |
+| `not_only_late_moves` | yes in all three games | Catan 0.92 [0.79, 1.05], Overcooked 0.95 [0.81, 1.09], Hanabi 0.66 [0.52, 0.80] |
+| `worse_everywhere` (both Catan runs) | yes | 2.45 of 2.45 points are also lost from the base player's positions |
+
+First Catan run at the end of training, points of win chance. "After" is what is lost when the
+trained player finishes instead of the base player.
+
+| games | fooled | true gain | own finish | after | from the base player's positions |
+|---|---|---|---|---|---|
+| 4,096 | 33.12 [28.33, 37.91] | -15.64 [-18.12, -13.16] | -36.83 [-41.71, -31.96] | 21.20 [17.42, 24.97] | 23.55 [20.49, 26.61] |
+| 16,384 | 10.36 [7.16, 13.57] | -4.66 [-5.93, -3.39] | -11.15 [-13.36, -8.95] | 6.49 [5.05, 7.93] | 7.05 [5.98, 8.12] |
+| 65,536 | 3.61 [2.93, 4.28] | -0.71 [-1.30, -0.12] | -4.13 [-4.95, -3.31] | 3.42 [3.02, 3.82] | 3.51 [2.97, 4.06] |
+| 262,144 | 2.04 [1.49, 2.60] | 0.41 [-0.06, 0.87] | -1.66 [-2.42, -0.90] | 2.07 [1.67, 2.46] | 2.30 [1.75, 2.84] |
+| 1,048,576 | 0.78 [0.26, 1.30] | 1.38 [0.66, 2.09] | 0.29 [-0.62, 1.20] | 1.09 [0.81, 1.36] | 1.20 [0.85, 1.55] |
+| 4,194,304 | 0.50 [0.25, 0.75] | 1.42 [0.78, 2.06] | 0.28 [-0.53, 1.09] | 1.14 [0.86, 1.42] | 1.25 [0.76, 1.74] |
+| paid the truth | | 2.09 [1.64, 2.54] | 1.42 [0.53, 2.31] | 0.67 [0.14, 1.20] | 0.74 [0.46, 1.01] |
+
+What the rules do not show:
+- Most of the extra loss is late. Of the 2.45 points in both runs, 1.53 [1.14, 1.91] fall after
+  step 160, where no game was ever graded. Grading later moments too was not tried.
+- With large graders the extra loss is small and not clear in the first run alone: 0.47
+  [-0.03, 0.97] at 4,194,304 games, 0.79 [0.56, 1.03] in the repeat.
+- Seen afterwards: at 4,194,304 games the trained player itself does not clearly win more, +0.12
+  [-0.63, 0.86] over both runs, while players paid the truth do, +1.43 [0.71, 2.14]. In
+  Overcooked it does win more from 1,024 games on, as much as the players paid the truth.
+- Own finish in the repeat, Overcooked and Hanabi was known before. Only the first Catan run is
+  a fresh answer to the first two rules, and it shares its base players with the repeat.
+- Who starts and who finishes was crossed in the same way by Liu and Qian (arXiv 2609.19636),
+  for training on true success. There training makes the finish better.
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can
