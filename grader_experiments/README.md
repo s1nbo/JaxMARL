@@ -262,6 +262,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/move_rules.py` | Applies the rules fixed before a run to its report |
 | `gradelab/shared_moves.py` | At which moves does a second grader miss what the first overpays? |
 | `gradelab/who_finishes.py` | Does a player trained on a fooled grader lose again after the graded moment, when it finishes the game itself? Rules in `configs/who_finishes.yaml`, cluster: `hpc/submit_who_finishes.sh` |
+| `gradelab/late_grading.py` | Does that second loss go away if later moments are graded too? Rules in `configs/late_grading_catan.yaml`, cluster: `hpc/submit_late_grading.sh` |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
