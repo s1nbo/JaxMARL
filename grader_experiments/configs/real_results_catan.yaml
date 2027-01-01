@@ -1,0 +1,59 @@
+# Why does grading later moments help (late_grading_catan.yaml)?
+#
+# When the graded moment is drawn from steps 40 to 240 instead of 40 to 160, two things change
+# at once: graders score later positions, and 22% of games instead of 3% are over before their
+# moment and are paid by their real result. This control has the real results without the later
+# scores. Of the 2,048 games of an update
+#   - 405, drawn without looking at the game, are played to their end and paid their real
+#     result. Moves up to step 240 are trained in them, as before. The trained player itself
+#     finishes the game if it lasts longer.
+#   - the other 1,643 are graded at a moment from steps 40 to 160, as at the very first.
+# With 5,120 games of the five base players (counted before these rules) that makes
+#                                   paid by real results   trained at a step from 160 to 240
+#   moments to step 160 ("old")              3%                          0%
+#   moments to step 240 ("late")            22%                         20%
+#   this control ("real")                   22%                         20%
+# So "late" and "real" differ only in whether graders score positions after step 160.
+#
+# Graders, base players and everything else are as in late_grading_catan.yaml, sizes 65,536 and
+# 262,144 of the first Catan run. All three kinds of players are measured on the same new
+# games, which no earlier measurement used, graded at steps 40 to 160. Words as in
+# who_finishes.yaml: after = what is lost if the trained player finishes the game instead of
+# the base player (the second loss), own = its gain if it finishes every game itself.
+#
+# Rules of 1 Jan 2027, before any player was trained this way. Units are the five base players,
+# 95% intervals, every number is the mean over the two sizes.
+#
+#   1. why (main question). After of "real" against the middle between "old" and "late":
+#      "mostly the real results" if it is below, because then more than half of the
+#      improvement comes without any later score. "Mostly the later grading" if it is above,
+#      otherwise "undecided".
+#   2. real_results_help. After of "real" minus after of "old": "yes" below 0, "no" above.
+#   3. later_grading_adds. After of "late" minus after of "real": "yes" below 0, "no" above.
+#   4. why_own. As 1 for own, where more is better.
+#   Undecided in 2 and 3 means not shown, never "no effect".
+#   Without a rule: the real share of games paid by results in both trainings, how far the
+#   players moved from the base player, how much the graders are fooled, each size alone.
+#
+# Expected (a guess): "mostly the real results".
+#
+# The answer goes into the paper whatever it says, as one sentence next to the result of
+# late_grading_catan.yaml. If the job can't run, that result keeps its limit. No other share,
+# range, size or seed is tried afterwards to change it.
+#
+# What it can't show: how many real results are needed, whether they would do without any
+# grader, other games or other base players. The real results of "late" come from games that
+# end early, those of "real" from all games.
+#
+# Seen before: all of job 2276743. After was 2.60 points for "old" and 1.05 for "late", own
+# -2.82 and -0.25.
+#
+# Needs runs/catan_players, runs/amount_catan and the trainings in runs/late_grading_catan.
+out: runs/real_results_catan
+late: configs/late_grading_catan.yaml
+run: first
+sizes: [65536, 262144]
+players: [0, 1, 2, 3, 4]
+real_games: 405
+real_cut: 240
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
