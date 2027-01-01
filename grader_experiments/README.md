@@ -263,6 +263,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/shared_moves.py` | At which moves does a second grader miss what the first overpays? |
 | `gradelab/who_finishes.py` | Does a player trained on a fooled grader lose again after the graded moment, when it finishes the game itself? Rules in `configs/who_finishes.yaml`, cluster: `hpc/submit_who_finishes.sh` |
 | `gradelab/late_grading.py` | Does that second loss go away if later moments are graded too? Rules in `configs/late_grading_catan.yaml`, cluster: `hpc/submit_late_grading.sh` |
+| `gradelab/real_results.py` | Is it the later grading that helps there, or that more games are paid by their real result? Rules in `configs/real_results_catan.yaml`, cluster: `hpc/submit_real_results.sh` |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
@@ -650,6 +651,7 @@ The guess written down before was "smaller", not "mostly gone".
 What this does not show:
 - Why it helps. Of the base players' games, 22% end before the graded moment and are paid by
   their real result, against 3% before. That share may do the work, not the later grading.
+  `gradelab.real_results` is a control for this, with rules fixed but not run yet.
 - That it is safe with few games. At 65,536 games the new player still loses 1.06 points itself.
 - How players paid the truth would do with later moments. They were only trained up to step 160.
 - Anything beyond Catan, these five base players and this one range of moments.

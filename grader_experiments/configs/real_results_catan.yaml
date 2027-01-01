@@ -9,7 +9,8 @@
 #     finishes the game if it lasts longer.
 #   - the other 1,643 are graded at a moment from steps 40 to 160, as at the very first.
 # With 5,120 games of the five base players (counted before these rules) that makes
-#                                   paid by real results   trained at a step from 160 to 240
+#                                   paid by real results   still trained at a step from 160
+#                                                          to 240, on average
 #   moments to step 160 ("old")              3%                          0%
 #   moments to step 240 ("late")            22%                         20%
 #   this control ("real")                   22%                         20%
@@ -46,7 +47,7 @@
 # end early, those of "real" from all games.
 #
 # Seen before: all of job 2276743. After was 2.60 points for "old" and 1.05 for "late", own
-# -2.82 and -0.25.
+# -2.82 and -0.26.
 #
 # Needs runs/catan_players, runs/amount_catan and the trainings in runs/late_grading_catan.
 out: runs/real_results_catan
