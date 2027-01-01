@@ -138,12 +138,20 @@ class State:
     step: Int[Array, ""]
 
 
+# The order of the rolls with `dice="known"`: all 36 results once. With two players each
+# seat always gets the same half, so this is the first seed that makes the halves alike.
+KNOWN_ROLLS = np.random.default_rng(287).permutation(
+    [(a, b) for a in range(1, 7) for b in range(1, 7)]
+)
+
+
 class Chance(NamedTuple):
     """Everything random that one step can need."""
 
     dice: Int[Array, "2"]
     stolen: Int[Array, ""]  # resource taken if this action robs somebody
     dev_card: Int[Array, ""]  # card drawn if this action buys one
+    pays: Int[Array, ""] | int = 1  # how often a roll pays (see `dice`)
 
 
 def _draw(key, counts):
@@ -171,6 +179,11 @@ class Catan(MultiAgentEnv):
             otherwise; "none" pays nobody in either case, as Catanatron does.
         win_reward, loss_reward: given to each player when somebody wins.
         vp_reward: reward per public victory point gained (negative if lost).
+        dice: how much luck the rolls bring. "random" is the real game. "double":
+            a roll pays twice or not at all, with equal chance, so as many cards
+            on average. "known": the rolls follow one order of the 36 results,
+            the same in every game, and everybody sees where in it the game is.
+        open_cards: everybody sees all cards, also the rest of the two piles.
         max_steps: the game is cut off without a winner after this many actions.
         belief_particles: samples used per player to track what is known about
             unseen steals. Only `resample_hidden` with 3 or 4 players needs
@@ -192,6 +205,8 @@ class Catan(MultiAgentEnv):
         vp_reward: float = 0.0,
         max_steps: int = 3000,
         belief_particles: int = 0,
+        dice: str = "random",
+        open_cards: bool = False,
     ):
         if not 2 <= num_agents <= 4:
             raise ValueError("Catan needs 2 to 4 players")
@@ -201,6 +216,8 @@ class Catan(MultiAgentEnv):
             raise ValueError(f"Unknown number_placement {number_placement!r}")
         if bank_shortage not in ("official", "none"):
             raise ValueError(f"Unknown bank_shortage {bank_shortage!r}")
+        if dice not in ("random", "double", "known"):
+            raise ValueError(f"Unknown dice {dice!r}")
         if player_trading:
             warnings.warn(
                 "Player trading is not implemented yet: the trade phase exists "
@@ -219,7 +236,11 @@ class Catan(MultiAgentEnv):
         self.loss_reward = loss_reward
         self.vp_reward = vp_reward
         self.max_steps = max_steps
-        self.belief_particles = belief_particles if num_agents > 2 else 0
+        # nothing to keep track of when all cards are open
+        track = num_agents > 2 and not open_cards
+        self.belief_particles = belief_particles if track else 0
+        self.dice = dice
+        self.open_cards = open_cards
 
         self._build_actions()
         self._build_obs_layout()
@@ -242,7 +263,7 @@ class Catan(MultiAgentEnv):
         names = (
             "num_agents victory_points player_trading show_bank_counts "
             "number_placement random_first_player bank_shortage win_reward "
-            "loss_reward vp_reward max_steps belief_particles"
+            "loss_reward vp_reward max_steps belief_particles dice open_cards"
         ).split()
         return {n: getattr(self, n) for n in names}
 
@@ -562,10 +583,18 @@ class Catan(MultiAgentEnv):
         """Draw the dice, the stolen card and the development card."""
         k_dice, k_steal, k_dev = jax.random.split(key, 3)
         victim = self._victim(state, action)
+        pays = jnp.int32(1)
+        if self.dice == "known":
+            dice = jnp.asarray(KNOWN_ROLLS)[state.turn % len(KNOWN_ROLLS)]
+        else:
+            dice = jax.random.randint(k_dice, (2,), 1, 7)
+        if self.dice == "double":
+            pays = 2 * jax.random.bernoulli(jax.random.fold_in(k_dice, 1)).astype(int)
         return Chance(
-            dice=jax.random.randint(k_dice, (2,), 1, 7),
+            dice=dice,
             stolen=_draw(k_steal, state.hands[victim]),
             dev_card=_draw(k_dev, state.dev_deck),
+            pays=pays,
         )
 
     def _victim(self, state, action):
@@ -631,7 +660,7 @@ class Catan(MultiAgentEnv):
         cards = ((owner == jnp.arange(P)[:, None, None]) * level).sum(2)  # [P, 19]
         active = (s.tile_number == total) & (jnp.arange(B.NUM_TILES) != s.robber)
         kinds = jax.nn.one_hot(s.tile_resource, 5, dtype=jnp.int32)
-        gain = (cards * active) @ kinds  # [P, 5]
+        gain = (cards * active) @ kinds * chance.pays  # [P, 5]
         short = gain.sum(0) > s.bank
         if self.bank_shortage == "official":
             alone = (gain > 0).sum(0) == 1
@@ -863,6 +892,10 @@ class Catan(MultiAgentEnv):
             "true_bank": 5,
             "deck": 5,
         }
+        if self.dice == "known":
+            sizes["roll_order"] = len(KNOWN_ROLLS)
+        if self.open_cards:
+            sizes |= {f"open_{name}": n for name, n in hidden.items()}
         self.obs_slices, start = {}, 0
         for name, n in sizes.items():
             self.obs_slices[name] = slice(start, start + n)
@@ -943,20 +976,30 @@ class Catan(MultiAgentEnv):
             "last_victim": hot(rel(s.last_victim), P),
             "last_stolen": hot(jnp.where(robbery, s.last_stolen, -1), 5),
         }
+        if self.dice == "known":
+            # which roll comes next, or was made this turn (`phase` tells)
+            parts["roll_order"] = hot(s.turn % len(KNOWN_ROLLS), len(KNOWN_ROLLS))
+        if self.open_cards:
+            for name, x in self._hidden_cards(s, player).items():
+                parts[f"open_{name}"] = x
         return jnp.concatenate(
             [jnp.ravel(parts[k]).astype(jnp.float32) for k in self.obs_slices]
         )
 
+    def _hidden_cards(self, state: State, player) -> dict:
+        """What `player` cannot see, unless the cards are open."""
+        others = lambda x: jnp.roll(x, -player, axis=0)[1:].ravel()  # noqa: E731
+        return {
+            "other_hands": others(state.hands) / 5,
+            "other_dev": others(state.dev_hand) / 2,
+            "other_dev_new": others(state.dev_new) / 2,
+            "true_bank": state.bank / BANK_SIZE,
+            "deck": state.dev_deck / jnp.asarray(DEV_DECK),
+        }
+
     def observe_full(self, state: State, player) -> Array:
         """`observe` followed by everything that is hidden from `player`."""
-        others = lambda x: jnp.roll(x, -player, axis=0)[1:].ravel()  # noqa: E731
-        hidden = [
-            others(state.hands) / 5,
-            others(state.dev_hand) / 2,
-            others(state.dev_new) / 2,
-            state.bank / BANK_SIZE,
-            state.dev_deck / jnp.asarray(DEV_DECK),
-        ]
+        hidden = self._hidden_cards(state, player).values()
         hidden = [h.astype(jnp.float32) for h in hidden]
         return jnp.concatenate([self.observe(state, player), *hidden])
 
@@ -981,6 +1024,8 @@ class Catan(MultiAgentEnv):
 
         See `belief.resample_hidden`.
         """
+        if self.open_cards:
+            return state, jnp.bool_(True)
         return resample_hidden(self, key, state, player)
 
 

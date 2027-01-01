@@ -566,6 +566,19 @@ What the rule does not show:
   more. So the number of games is not all that matters. Seen afterwards, not tested.
 - In Overcooked nothing is left to measure from 1,024 games on, where the line still says 0.04.
 
+### Which property of a game decides the number of games?
+
+`gradelab/run_dials.py` measures Catan in six versions with one rule changed in each: 6 or 14
+points to win, known or doubled rolls, open cards, a third player. Each has base players of
+its own. The questions and rules are at the top of `configs/dials_catan.yaml` and were fixed
+before the first run. Not run yet.
+
+```sh
+bash hpc/submit_dials.sh   # login node: double_dice and the pilot, later the rest
+python -m gradelab.run_dials configs/dials_catan.yaml forecast=double_dice
+python -m gradelab.run_dials configs/dials_catan.yaml report
+```
+
 ### A player with memory
 
 The players above see only the current position. A grader that remembers the game can

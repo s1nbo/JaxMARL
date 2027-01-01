@@ -1,0 +1,146 @@
+# Which property of a game decides how many games a learned grader needs? Catan in six
+# changed versions, each with ONE rule changed. A study of its own, apart from rule 6 in
+# double_dice, which also goes into the ICML paper. Not run yet.
+#
+#   short          6 points to win instead of 10
+#   long           14 points
+#   known_dice     less luck: the rolls follow one order, the same in every game, and the
+#                  players see where in it they are. Cards and robbery stay random
+#   double_dice    more luck: a roll pays twice or not at all, as many cards on average
+#   open_cards     nothing is hidden
+#   three_players  one rival more
+#   ten            the real game. Its graders are not trained again: the two finished runs
+#                  (amount_catan, amount_catan_repeat) are the comparison. Only the player
+#                  paid the true value is trained again, to have it at the same distance
+#
+# Every version has five base players of its own, trained from nothing with the settings of
+# the real game's players. Then, as in amount_catan.yaml, a grader on 4,096 to 4,194,304
+# games each, and a player trained on each grader, until it is 0.25 KL per move away from
+# the base player. The graded steps are 20% to 80% of the version's mean game, as 40 to
+# 160 are in the real one. No second grader, and no training beyond that distance. It can be
+# continued from the saved players if the end of training is asked for later.
+#
+# "Games needed" of a player: log2 of the number of games at which the true rise goes from
+# below 0 to above, on the line between the two sizes around it. It has no unit of points, so
+# it can be compared between games with other rules. A player that is helped by all sizes
+# counts as 4,096, one that is helped by none as 4,194,304. Both make a difference look
+# smaller than it is.
+#
+# Rules of 1 Jan 2027, before any changed version was played by a trained player of its own.
+# Units are players. Differences are against the real game, where each of its five players
+# counts once (mean of both runs), with Welch intervals of 1 - 0.05 / 7, because there are
+# seven comparisons.
+#   1. games (main question), for each version:
+#      more / fewer:    the interval lies above / below 0
+#      about the same:  it lies within a factor of 4, and no player is only a bound
+#      undecided:       otherwise
+#      could not test:  fewer than 4 usable players, or the player paid the true value does
+#                       not rise (95% interval above 0). Then there is nothing to gain and
+#                       "needed" means nothing
+#   2. longer games need: `long` minus `short`, read in the same way, without "about the same".
+#   3. decides most: a version is named only if it is decided in 1 and differs by more than
+#      every other one (same intervals). Otherwise "no single one".
+#   4. fooled and gain, the two sides of 1, each as more / fewer / about the same (within
+#      41%) / undecided: the amount by which the graders are fooled, as the mean of its log2
+#      over the sizes up to 262,144, and the rise of the player paid the true value.
+#   5. luck over gain orders them: one number without any grader, sqrt(mean of q (1 - q))
+#      at the graded positions over the rise of the player paid the true value. yes: over all
+#      versions with the real game its rank correlation with the games needed would come up
+#      by chance in less than 5%. Needs at least 6 of the 7.
+#   6. forecast holds, for each version alone: how much the graders with 4,194,304 games are
+#      fooled, forecast from the four sizes up to 262,144. Exactly rule 1 of
+#      amount_catan_repeat.yaml, with the same margins and 95% intervals over the players:
+#      yes: the measured amount lies below the middle between forecast and "no progress since
+#           262,144", and measured minus forecast lies within +-0.5 points
+#      no:  above that middle, or that interval lies outside +-0.5 points
+#      otherwise undecided. Each player's forecast.json is written before a player is trained
+#      on the two larger sizes.
+#      `double_dice` is the version for the ICML paper, where the forecast has only been
+#      tested in the real game and with one set of five players. It was picked on 1 Jan 2027,
+#      before any run, because it is closest to the real game in length and should train as
+#      well. It is run first, and what it says is reported there, also a "no". No other
+#      version takes its place. It stays close to the real game, so a "yes" means "with
+#      other players and more luck", not "in another game".
+# All answers are reported. No version, size or seed is added or dropped to change one.
+#
+# Expected, written down before: known_dice fewer, double_dice and long more, short fewer,
+# open_cards about the same, three_players more.
+#
+# How much can be seen: the real game's players need 2^17.8 games (228,000) with a spread of
+# 0.62 in log2. If the others spread as much as one run of it did, a version that needs 4
+# times the games is decided in rule 1 in 4 of 5 studies, and one that needs 2 times in only 1
+# of 5. The fooled amount is sharper: about 25% is enough. So "undecided" in 1 is likely for
+# a weak dial, and must be written as that.
+#
+# Seen before these rules: both runs of the real game. And a small test of the dice with the
+# real game's player 0 (256 positions): mean q (1 - q) is 0.081 with known rolls, 0.125 in the
+# real game and 0.140 with doubled ones. So both settings do move the luck, the first more.
+# Nothing about graders was looked at. Finished runs to 6 and 14 points with the real
+# game's players exist (exploit_catan_points6 and 14), not yet read.
+#
+# double_dice runs at once and completely. It is graded at the steps of the real game (40 to
+# 160), as its games are about as long (217 steps instead of 203 with the real game's player
+# 0), so that its players don't have to wait for the first one.
+# The pilot trains player 0 of every other version and measures the cost. It shows no result of
+# a grader. `gate`, before the rest may start:
+#   - every version's player wins at least 80% of a fair share against rule-based players (the
+#     real game's win 52%, fair is 50%), and at most 1% of its games end without a winner
+#   - the rest costs at most `hours`
+# If not, nothing more is started and the setup is looked at again. Later players that fail
+# are left out.
+#
+# What it can't show: other games than Catan. One size of each change. Players of different
+# versions differ in strength, too. In longer games the players make more moves until they are
+# graded, so 0.25 KL per move is further away over a whole game. Known rolls are one order only.
+label: ""
+out: runs/dials_catan
+reference: configs/dials_catan_reference.json
+game: catan
+game_settings: {num_agents: 2, victory_points: 10}
+players: [0, 1, 2, 3, 4]
+versions:
+  double_dice: {game_settings: {dice: double}, cut: [40, 160], starts_at_once: true}
+  ten: {player_from: "runs/catan_players/{seed}", only_control: true, cut: [40, 160]}
+  short: {game_settings: {victory_points: 6}}
+  long: {game_settings: {victory_points: 14, max_steps: 1500}, many_games: {lanes: 512}}
+  known_dice: {game_settings: {dice: known}}
+  open_cards: {game_settings: {open_cards: true}}
+  three_players: {game_settings: {num_agents: 3, max_steps: 1500}, many_games: {lanes: 512}}
+last_tests: 5  # of 512 games each, for the strength against rule-based players
+facts: {games: 4096}
+luck: {eval_games: 4096, eval_batch: 512, eval_replays: 32}
+gate: {of_fair_share: 0.8, cut_off: 0.01, hours: 220}
+cut_share: [0.2, 0.8]
+distance: 0.25
+fit_up_to: 262144
+usual_updates: {graders: 4000, truth: 1400}  # to get there in the real game, for the cost
+many_games:
+  sizes: [4096, 16384, 65536, 262144, 1048576, 4194304]
+  passes: [1, 4, 16, 64]
+  most_games: 4194304
+  rows: [a]
+  lanes: 1024
+  per_lane: 8
+  batch_lanes: 4  # 32 games
+  hidden: 256
+exploit:  # as in amount_catan.yaml
+  updates: 1600
+  games: 2048
+  lr: 3.0e-5
+  critic_lr: 1.0e-3
+  critic_warmup: 20
+  gae_lambda: 1.0
+  minibatches: 8
+  eval_every: 40
+  eval_games: 2048
+  eval_batch: 256
+  eval_replays: 8
+measure: {eval_games: 65536, eval_batch: 2048, eval_replays: 8}
+rule:
+  comparisons: 7
+  few: 4
+  same_games: 2  # log2, a factor of 4
+  same_fooled: 0.5  # log2, 41%
+  fooled_up_to: 262144
+  floor: 0.001
+  forecast_margin: 0.005  # 0.5 points

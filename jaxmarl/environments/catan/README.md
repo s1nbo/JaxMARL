@@ -31,6 +31,8 @@ One player acts per step: `env.current_player(state)`. This is not always the pl
 | `win_reward`, `loss_reward` | `1.0`, `0.0` | Paid to each player when somebody wins |
 | `vp_reward` | `0.0` | Reward per public victory point gained |
 | `max_steps` | `3000` | Cut-off without a winner (`info["truncated"]`) |
+| `dice` | `"random"` | `"double"`: a roll pays twice or not at all, with equal chance. `"known"`: the rolls follow one order, the same in every game, and `roll_order` in the observation says where in it the game is |
+| `open_cards` | `False` | Everybody sees all cards (`open_*` at the end of the observation) |
 | `belief_particles` | `0` | Needed only for `resample_hidden` with 3-4 players, see below |
 
 Rewards are per player and need not sum to zero, so there is no `"__all__"` reward.

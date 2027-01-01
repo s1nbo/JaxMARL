@@ -1,0 +1,42 @@
+# Small CPU check of run_dials.py. Its numbers mean nothing.
+label: ''
+out: runs/dials_test
+reference: configs/dials_test_reference.json
+game: catan
+game_settings: {num_agents: 2, victory_points: 3, max_steps: 300}
+players: [0, 1]
+versions:
+  known_dice:
+    game_settings: {dice: known}
+    starts_at_once: true
+    cut: [20, 60]
+  ten: {only_control: true}
+  three_players:
+    game_settings: {num_agents: 3, open_cards: true}
+    many_games: {lanes: 16}
+last_tests: 5
+facts: {games: 32}
+luck: {eval_games: 32, eval_batch: 32, eval_replays: 4}
+gate: {of_fair_share: 0, cut_off: 1, hours: 999}
+cut_share: [0.2, 0.8]
+distance: 0.001
+usual_updates: {graders: 4, truth: 2}
+many_games:
+  sizes: [32, 64, 128]
+  passes: [1, 2]
+  most_games: 128
+  rows: [a]
+  lanes: 8
+  per_lane: 4
+  batch_lanes: 4
+  hidden: 8
+  held_out: 1
+exploit: {updates: 4, games: 16, lr: 0.001, critic_lr: 0.001, critic_warmup: 1, gae_lambda: 1.0,
+  minibatches: 2, eval_every: 2, eval_games: 32, eval_batch: 32, eval_replays: 2,
+  critic_hidden: 8}
+measure: {eval_games: 32, eval_batch: 32, eval_replays: 2}
+rule: {comparisons: 7, few: 2, same_games: 2, same_fooled: 0.5, fooled_up_to: 64,
+  floor: 0.001, forecast_margin: 0.005}
+player: {TOTAL_TIMESTEPS: 2048, NUM_ENVS: 16, NUM_STEPS: 64, HIDDEN_SIZE: 16, EVAL_EVERY: 1,
+  EVAL_GAMES: 16}
+fit_up_to: 64
