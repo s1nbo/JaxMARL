@@ -1,0 +1,59 @@
+# A fooled grader makes the player worse before the graded moment. Does the trained player
+# lose again after it, when it finishes the game itself? Measuring only, nothing is trained.
+#
+# A game is played up to a random step and graded there. Four ways to value the trained player,
+# all as rises over the base player on the same games, at the end of training (1,600 updates):
+#   reported = the score the player was paid for
+#   true     = the base player finishes the game, as everywhere else in this folder
+#   back     = the trained player goes on up to the last step at which a game can be graded
+#              (160 in Catan, 300 in Overcooked, 50 in Hanabi), then the base player finishes
+#   own      = the trained player finishes the game itself
+#   fooled = reported - true,  after = true - own = (true - back) + (back - own)
+#                                              graded part      late part
+#
+# Rules of 1 Jan 2027, before any of these measurements was made. Units are the five base
+# players (repeats of one player are averaged first), 95% intervals. Main sizes in Catan are
+# 65,536 and 262,144 games, averaged for each player: graders that are not absurdly small.
+#
+#   1. loses_again (main question, FIRST Catan run only). after, minus the same number of the
+#      players that were paid the true value: "yes" if above 0, "no" if below 0.
+#      Only a "yes" makes this a main point of the paper. Otherwise it stays a stated limit.
+#   2. as_much_again (first Catan run only). "yes" if after is above half of the fooled amount
+#      and below twice that amount, "no" if it is below the half or above the double. Without
+#      a "yes" the paper compares the two amounts only in the table.
+#   3. not_only_late_moves, for each game. Nothing after the last graded step was ever paid
+#      for, so a loss there could come from moves that training never looked at. Is the graded
+#      part alone above 0? Catan: both runs averaged for each player, main sizes, minus the
+#      control. Overcooked: 32 to 256 games, minus the control. Hanabi: 64 and 256 games,
+#      without a control, because its control players were not kept for 1,600 updates.
+#      "no" only says that the loss lies in the late part. Without a "yes" in Catan the paper
+#      must say that the second loss may come from moves that were never graded.
+#
+# Seen before these rules:
+#   - own finish of the Catan repeat, Overcooked and Hanabi (jobs 2268944, 2268955, 2268958).
+#     after was 3.97 and 2.25 points at the main sizes of the repeat, fooled 4.34 and 2.37,
+#     after of the control 0.52. Rules 1 and 2 were written because of these numbers, so they
+#     are asked of the first run alone.
+#   - The first run has rough values of its own finish, from 2,048 games at every 40th update.
+#     Of these, only the one at 4,194,304 games was looked at (by another thread, -0.6
+#     [-4.3, 3.1]). The others were not, and they are not used here.
+#   - 60 older Catan runs with 512,000 games, where the trained player loses 2.5 to 3.2 points
+#     if it finishes the game itself and about 0 otherwise. They share the base players.
+#   - back was never measured anywhere.
+#
+# What it can't show: other base players (the two Catan runs share all five), other kinds of
+# graders, or what would happen if later steps were graded too.
+#
+# Needs the folders `runs/...` that the four configs below name, with their trained players.
+out: runs/who_finishes
+parts:  # in this order, so that the main question is answered first
+  catan_first: configs/amount_catan.yaml
+  catan_repeat: configs/amount_catan_repeat.yaml
+  overcooked: configs/few_overcooked.yaml
+  hanabi: configs/few_hanabi.yaml
+measure: {eval_games: 65536, eval_batch: 2048, eval_replays: 8}
+main_sizes: [65536, 262144]
+fooled_sizes:  # for rule 3
+  catan: [65536, 262144]
+  overcooked: [32, 64, 128, 256]
+  hanabi: [64, 256]
