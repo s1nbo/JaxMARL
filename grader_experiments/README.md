@@ -603,7 +603,7 @@ trained player finishes instead of the base player.
 
 What the rules do not show:
 - Most of the extra loss is late. Of the 2.45 points in both runs, 1.53 [1.14, 1.91] fall after
-  step 160, where no game was ever graded. Grading later moments too was not tried.
+  step 160, where no game was ever graded. The next section grades later moments too.
 - With large graders the extra loss is small and not clear in the first run alone: 0.47
   [-0.03, 0.97] at 4,194,304 games, 0.79 [0.56, 1.03] in the repeat.
 - Seen afterwards: at 4,194,304 games the trained player itself does not clearly win more, +0.12
@@ -613,6 +613,49 @@ What the rules do not show:
   a fresh answer to the first two rules, and it shares its base players with the repeat.
 - Who starts and who finishes was crossed in the same way by Liu and Qian (arXiv 2609.19636),
   for training on true success. There training makes the finish better.
+
+#### Grading later moments too
+
+`gradelab.late_grading` trains new Catan players on the same graders. Only the graded moment
+changes: it is drawn from steps 40 to 240 instead of 40 to 160. Rules: top of
+`configs/late_grading_catan.yaml`, fixed before any training (3bef614). Job 2276743 at 71f5e9c,
+20 trainings, five base players, 32,768 games and 8 replays each, 95% intervals. Old and new
+players are measured on the same new games, graded at steps 40 to 160.
+
+```sh
+bash hpc/submit_late_grading.sh   # cluster, one job per player, 1.8 hours on an A100
+python -m gradelab.late_grading configs/late_grading_catan.yaml report
+```
+
+| Rule | Answer | Number, points of win chance |
+|---|---|---|
+| `second_loss` (main sizes, first run) | mostly gone | after: 2.60 [2.11, 3.09] before, 1.05 [0.70, 1.40] now, 0.25 [0.05, 0.45] below half |
+| `better_itself` (main sizes, first run) | yes | own finish 2.56 [1.97, 3.16] better |
+| `wins_more_itself` (4,194,304 games, both runs) | yes | own finish 1.20 [0.80, 1.60] above the base player |
+
+The guess written down before was "smaller", not "mostly gone".
+
+| run, games | moments | fooled | true gain | own finish | after |
+|---|---|---|---|---|---|
+| first, 65,536 | to 160 | 3.60 [2.95, 4.24] | -0.84 [-1.23, -0.45] | -4.19 [-4.97, -3.42] | 3.35 [2.91, 3.80] |
+| | to 240 | 1.79 [1.27, 2.32] | 0.46 [-0.14, 1.07] | -1.06 [-1.72, -0.41] | 1.53 [1.36, 1.69] |
+| first, 262,144 | to 160 | 2.09 [1.58, 2.61] | 0.40 [-0.08, 0.87] | -1.45 [-1.93, -0.98] | 1.85 [1.23, 2.47] |
+| | to 240 | 0.82 [0.53, 1.12] | 1.12 [0.50, 1.74] | 0.55 [0.29, 0.80] | 0.57 [-0.17, 1.32] |
+| first, 4,194,304 | to 160 | 0.51 [0.26, 0.76] | 1.36 [0.75, 1.96] | 0.10 [-0.04, 0.25] | 1.25 [0.57, 1.94] |
+| | to 240 | 0.10 [-0.09, 0.30] | 1.56 [0.90, 2.23] | 1.30 [0.94, 1.66] | 0.26 [-0.23, 0.75] |
+| repeat, 4,194,304 | to 160 | 0.59 [0.31, 0.88] | 1.33 [0.71, 1.95] | 0.27 [-0.57, 1.10] | 1.06 [0.68, 1.45] |
+| | to 240 | 0.19 [-0.11, 0.48] | 1.39 [0.90, 1.88] | 1.09 [0.52, 1.65] | 0.30 [-0.12, 0.72] |
+| first, paid the truth | to 160 | | 2.02 [1.42, 2.62] | 1.50 [1.09, 1.91] | 0.52 [0.05, 1.00] |
+
+What this does not show:
+- Why it helps. Of the base players' games, 22% end before the graded moment and are paid by
+  their real result, against 3% before. That share may do the work, not the later grading.
+- That it is safe with few games. At 65,536 games the new player still loses 1.06 points itself.
+- How players paid the truth would do with later moments. They were only trained up to step 160.
+- Anything beyond Catan, these five base players and this one range of moments.
+- Seen afterwards, without a rule: the same graders fool the new players by about half as much
+  (1.31 against 2.85 at the main sizes). With 262,144 games and later moments the player itself
+  does better than with 4,194,304 games and the old moments, by 0.44 [0.21, 0.67], in one run.
 
 ### A player with memory
 
