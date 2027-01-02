@@ -99,7 +99,7 @@ def test_real_games_are_trained_up_to_their_own_step():
     assert long["end"] == (jnp.argmax(long["done"]) if long["over"] else 12)
 
 
-@pytest.mark.parametrize("wrong", [dict(real_games=8), dict(real_cut=5)])
+@pytest.mark.parametrize("wrong", [dict(real_games=9), dict(real_cut=5)])
 def test_impossible_settings_are_refused(wrong):
     game = HanabiGameAdapter(**SMALL)
     cfg = {**exploit.DEFAULTS, "cut": (2, 6), "games": 8, "real_games": 2,

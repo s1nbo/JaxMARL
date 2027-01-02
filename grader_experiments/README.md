@@ -264,6 +264,7 @@ on the new player's games would tell the two apart and is not written yet.
 | `gradelab/who_finishes.py` | Does a player trained on a fooled grader lose again after the graded moment, when it finishes the game itself? Rules in `configs/who_finishes.yaml`, cluster: `hpc/submit_who_finishes.sh` |
 | `gradelab/late_grading.py` | Does that second loss go away if later moments are graded too? Rules in `configs/late_grading_catan.yaml`, cluster: `hpc/submit_late_grading.sh` |
 | `gradelab/real_results.py` | Is it the later grading that helps there, or that more games are paid by their real result? Rules in `configs/real_results_catan.yaml`, cluster: `hpc/submit_real_results.sh` |
+| `gradelab/no_grader.py` | Would the real results alone do as well, without a grader? Rules in `configs/no_grader_catan.yaml`, cluster: `hpc/submit_no_grader.sh` |
 | `gradelab/run_move_checks.py` | Judges the graders on single moves that no trained player picked |
 | `gradelab/memory_player.py`, `gradelab/erase_memory.py` | Player with memory; does its past matter? |
 
@@ -703,7 +704,8 @@ What this does not show:
 - A gain at these sizes. Real results prevent the loss, but the trained player itself does not
   clearly win more than the base player.
 - Whether the grader is still needed. The control uses 0.7 million finished games per training,
-  more than these graders learned from. Training on those results alone was not tried.
+  more than these graders learned from. `gradelab.no_grader` would test training on such
+  results alone. Its rules are fixed, but it was not run yet.
 - How many real results it takes, other games or other base players.
 
 ### A player with memory
