@@ -571,13 +571,39 @@ What the rule does not show:
 `gradelab/run_dials.py` measures Catan in six versions with one rule changed in each: 6 or 14
 points to win, known or doubled rolls, open cards, a third player. Each has base players of
 its own. The questions and rules are at the top of `configs/dials_catan.yaml` and were fixed
-before the first run. Not run yet.
+before the first run. `double_dice` is done, the other versions are still running.
 
 ```sh
 git rev-parse HEAD > ../COMMIT && bash hpc/submit_dials.sh   # login node: double_dice and the pilot, later the rest
 python -m gradelab.run_dials configs/dials_catan.yaml forecast=double_dice
 python -m gradelab.run_dials configs/dials_catan.yaml report
 ```
+
+Result for `double_dice`, rule 6 only (job 2277119 at d2de137, 1 Jan 2027, five new base players,
+one grader per player and size). Points of win chance at 0.25 KL per move, 95% intervals over
+players:
+
+| games | exploited | true value |
+|---|---|---|
+| 4,096 | 9.86 [8.30, 11.42] | -3.54 [-4.12, -2.96] |
+| 16,384 | 5.61 [2.80, 8.42] | -2.52 [-4.14, -0.90] |
+| 65,536 | 2.86 [2.31, 3.41] | -1.13 [-1.62, -0.63] |
+| 262,144 | 1.21 [0.98, 1.44] | +0.32 [0.13, 0.51] |
+| 1,048,576 | 0.56 [0.33, 0.80] | +1.00 [0.80, 1.20] |
+| 4,194,304 | 0.32 [0.19, 0.46] | +1.05 [0.73, 1.36] |
+| control, paid the true value | | +1.42 [1.02, 1.83] |
+
+- `forecast holds in double_dice`: **undecided**. The numbers alone meet the rule: forecast 0.33
+  points at 4,194,304 games, measured 0.32, difference -0.00 [-0.11, 0.10], and 1.30 without
+  progress since 262,144 games. But a "yes" also asks that at least four of the five players reach
+  0.25 KL per move with the largest grader, and only three did. Players 0 and 4 stood at 0.24 when
+  the 1,600 updates were over. That condition is in the code and its test since before the run
+  (`forecast_holds`), as in the Catan repeat, but the text of rule 6 does not mention it.
+- Without a rule, seen afterwards: for those two players the exploited amount at 0.25 KL would have
+  to be more than twice the one measured at 0.24 to break the other conditions.
+- Every `forecast.json` was written before its player was trained on the two largest sizes (times
+  of the files). All five base players passed the check of strength (53% to 59% against rules).
+- The other rules compare versions with the real game and are read when all versions are done.
 
 ### A player with memory
 
