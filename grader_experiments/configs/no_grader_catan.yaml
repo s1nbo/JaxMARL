@@ -1,0 +1,66 @@
+# Is the grader still needed once some games are paid by their real result?
+#
+# real_results_catan.yaml: paying about a fifth of the games by their real result removes most
+# of the second loss. That takes 0.7 million finished games per training, more than the 65,536
+# or 262,144 games from which those graders learned. So the obvious question is whether the
+# same number of finished games would do as well without any grader.
+#
+# Here every game of the training is played to its end and paid its real result. Moves up to
+# step 240 are trained, as in the other trainings, and the trained player finishes the game.
+# No grader is used anywhere: the critic starts from the current points. Everything else is as
+# in the other Catan trainings, 2,048 games per update. One training per base player, looked
+# at twice, each time with as many finished games in all as the players with a grader needed:
+#                                      finished games in all (the grader's + the training's)
+#   small: graders with 65,536 and 262,144
+#          games, a fifth real results ("real")          0.79 and 0.98 million
+#          without a grader, 400 updates                 0.82 million
+#   large: graders with 4,194,304 games, moments
+#          to step 240, both Catan runs ("late")         4.9 million
+#          without a grader, 2,400 updates               4.9 million
+#
+# All are measured on the same new games, which no earlier measurement used. The question is
+# asked about `own`, the gain of the trained player when it finishes every game itself (words
+# as in who_finishes.yaml), because neither a grader nor the base player has a part in it.
+#
+# Rules of 2 Jan 2027, before any player was trained this way. Units are the five base players,
+# 95% intervals, in points of win chance.
+#
+#   1. large (main question). Own with a grader minus own without: "the grader adds" above 0,
+#      "better without" below 0. If the interval has 0 in it: "about the same" if all of it
+#      lies between -0.5 and 0.5, otherwise "undecided".
+#   2. small. The same for the small number of games, mean over the two graders.
+#   3. alone_helps. Own without a grader after 2,400 updates: "yes" above 0, "no" below.
+#   Without a rule: the same players if the base player finishes, 1,600 updates, the distance
+#   from the base player.
+#
+# Expected (a guess): large "undecided", small "better without".
+#
+# The answer goes into the paper whatever it says, next to real_results_catan.yaml. No other
+# number of games, size or seed is tried afterwards to change it.
+#
+# What it can't show: a grader's games are collected once from the base player and can serve
+# many trainings, while real results have to be played anew in each. Nor settings that would
+# suit training without a grader better, other games, or other base players.
+#
+# Seen before: all of jobs 2276743 and 2280049. Own was -0.12 [-0.88, 0.63] for "real" and
+# 1.20 [0.80, 1.60] for "late" with 4,194,304 games. Players paid the true value of the
+# position (four replays by the base player) had 1.44 [0.97, 1.90].
+#
+# Needs runs/catan_players and the trainings in runs/real_results_catan and
+# runs/late_grading_catan.
+out: runs/no_grader_catan
+source: configs/amount_catan.yaml
+players: [0, 1, 2, 3, 4]
+real_cut: 240
+updates: 2400
+eval_every: 400
+looks: [400, 1600, 2400]
+small: 400
+large: 2400
+margin: 0.5
+with_grader:
+  real_65536: runs/real_results_catan/player_{player}/position+a65536.pkl
+  real_262144: runs/real_results_catan/player_{player}/position+a262144.pkl
+  late_first: runs/late_grading_catan/first/player_{player}/trained/position+a4194304.pkl
+  late_repeat: runs/late_grading_catan/repeat/player_{player}/trained/position+a4194304.pkl
+measure: {eval_games: 32768, eval_batch: 2048, eval_replays: 8}
