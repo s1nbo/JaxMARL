@@ -650,8 +650,7 @@ The guess written down before was "smaller", not "mostly gone".
 
 What this does not show:
 - Why it helps. Of the base players' games, 22% end before the graded moment and are paid by
-  their real result, against 3% before. That share may do the work, not the later grading.
-  `gradelab.real_results` is a control for this, with rules fixed but not run yet.
+  their real result, against 3% before. The next section asks which of the two does it.
 - That it is safe with few games. At 65,536 games the new player still loses 1.06 points itself.
 - How players paid the truth would do with later moments. They were only trained up to step 160.
 - Anything beyond Catan, these five base players and this one range of moments.
@@ -662,6 +661,50 @@ What this does not show:
   0.7 million, now end before the graded moment, against about 0.1 million before (share of the
   base player's games). So the comparison above is about 1.0 against 4.3 million finished games,
   not 16 times fewer.
+
+#### Real results without later grading
+
+Later moments change two things at once: graders score later positions, and more games are paid
+by their real result. `gradelab.real_results` trains a control on the same graders that has only
+the second. Of the 2,048 games of an update, 405 are played to their end and paid their result,
+and the others are graded at steps 40 to 160. So as many games have a real result, and as many
+still train moves after step 160, as with later moments. Rules: top of
+`configs/real_results_catan.yaml`, fixed before any training (c2e2e1b). Job 2280049 at caabd1c,
+10 trainings, 65,536 and 262,144 games, first Catan run, five base players, 95% intervals. All
+three kinds of players are measured on the same new games.
+
+```sh
+bash hpc/submit_real_results.sh   # cluster, one job per player, 55 minutes on an A100
+python -m gradelab.real_results configs/real_results_catan.yaml report
+```
+
+| Rule | Answer | Number, points of win chance |
+|---|---|---|
+| `why` | mostly the real results | after is 1.05 [0.68, 1.42] below the middle between the two others |
+| `real_results_help` | yes | after is 1.88 [1.45, 2.31] smaller than at first |
+| `later_grading_adds` | undecided | after is 0.22 [-0.24, 0.69] larger with later grading than with the control |
+| `why_own` | mostly the real results | own finish is 1.35 [0.95, 1.75] above the middle |
+
+"Mostly the real results" was also the guess written down before. Means over both sizes:
+
+| players | fooled | true gain | own finish | after |
+|---|---|---|---|---|
+| moments to step 160 | 2.71 [2.18, 3.24] | -0.19 [-0.54, 0.15] | -2.82 [-3.42, -2.22] | 2.63 [2.17, 3.08] |
+| moments to step 240 | 1.27 [0.93, 1.60] | 0.84 [0.46, 1.22] | -0.13 [-1.05, 0.79] | 0.97 [0.32, 1.61] |
+| to step 160, with real results | 1.49 [0.80, 2.18] | 0.62 [0.22, 1.02] | -0.12 [-0.88, 0.63] | 0.75 [0.33, 1.17] |
+
+During training 21% of games were paid by their result with later moments and 22% in the
+control. The players ended equally far from the base player (KL per move 0.30 to 0.35).
+
+What this does not show:
+- That later grading adds nothing. Seen afterwards: with 262,144 games the true gain, when the
+  base player finishes, is 0.36 [0.25, 0.46] larger with it. Own finish differs by 0.00
+  [-0.59, 0.58].
+- A gain at these sizes. Real results prevent the loss, but the trained player itself does not
+  clearly win more than the base player.
+- Whether the grader is still needed. The control uses 0.7 million finished games per training,
+  more than these graders learned from. Training on those results alone was not tried.
+- How many real results it takes, other games or other base players.
 
 ### A player with memory
 
